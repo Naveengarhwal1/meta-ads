@@ -133,17 +133,10 @@ export default function AdAccounts() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-6xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <Link href="/">
-              <Button variant="ghost" className="mb-4">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Dashboard
-              </Button>
-            </Link>
+    <div className="p-6">
+      <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
             <div className="flex items-center justify-between">
               <div>
                 <h1 className="text-3xl font-bold text-gray-900 mb-2">Ad Accounts</h1>
@@ -160,9 +153,9 @@ export default function AdAccounts() {
                 Refresh
               </Button>
             </div>
-          </div>
+        </div>
 
-          {/* Loading State */}
+        {/* Loading State */}
           {isLoading && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {[1, 2, 3].map((i) => (
@@ -183,7 +176,7 @@ export default function AdAccounts() {
             </div>
           )}
 
-          {/* Error State */}
+        {/* Error State */}
           {error && (
             <Alert variant="destructive">
               <AlertCircle className="h-4 w-4" />
@@ -193,7 +186,7 @@ export default function AdAccounts() {
             </Alert>
           )}
 
-          {/* No Accounts State */}
+        {/* No Accounts State */}
           {!isLoading && !error && (!Array.isArray(adAccounts) || adAccounts.length === 0) && (
             <Card>
               <CardContent className="pt-6">
@@ -216,7 +209,7 @@ export default function AdAccounts() {
             </Card>
           )}
 
-          {/* Ad Accounts Grid */}
+        {/* Ad Accounts Grid */}
           {Array.isArray(adAccounts) && adAccounts.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {adAccounts.map((account: any) => {
@@ -314,7 +307,7 @@ export default function AdAccounts() {
             </div>
           )}
 
-          {/* Help Section */}
+        {/* Help Section */}
           <Card className="mt-8">
             <CardHeader>
               <CardTitle>Need Help?</CardTitle>
@@ -338,8 +331,7 @@ export default function AdAccounts() {
                 </div>
               </div>
             </CardContent>
-          </Card>
-        </div>
+        </Card>
       </div>
     </div>
   );

@@ -97,24 +97,17 @@ export default function MetaOAuth() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="container mx-auto px-4 py-8">
-        <div className="max-w-2xl mx-auto">
-          {/* Header */}
-          <div className="mb-8">
-            <Link href="/">
-              <Button variant="ghost" className="mb-4">
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Back to Dashboard
-              </Button>
-            </Link>
+    <div className="p-6">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
             <h1 className="text-3xl font-bold text-gray-900 mb-2">Connect Meta Account</h1>
             <p className="text-gray-600">
               Connect your Meta Business account to start analyzing your ad performance and getting AI-powered insights.
             </p>
-          </div>
+        </div>
 
-          {/* Existing Accounts */}
+        {/* Existing Accounts */}
           {Array.isArray(businessAccounts) && businessAccounts.length > 0 && (
             <Card className="mb-8">
               <CardHeader>
@@ -146,8 +139,8 @@ export default function MetaOAuth() {
             </Card>
           )}
 
-          {/* Connection Card */}
-          <Card>
+        {/* Connection Card */}
+        <Card>
             <CardHeader>
               <CardTitle>Meta Business Account</CardTitle>
               <CardDescription>
@@ -231,8 +224,7 @@ export default function MetaOAuth() {
                 </p>
               </div>
             </CardContent>
-          </Card>
-        </div>
+        </Card>
       </div>
     </div>
   );
