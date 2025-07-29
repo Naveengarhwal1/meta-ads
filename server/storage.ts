@@ -34,7 +34,7 @@ import {
   type InsertSyncJob,
 } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc, and, gte, lte, inArray } from "drizzle-orm";
+import { eq, desc, and, gte, lte, inArray, sql } from "drizzle-orm";
 
 export interface IStorage {
   // User operations (required for Replit Auth)
@@ -149,7 +149,7 @@ export class DatabaseStorage implements IStorage {
   async createMetaBusinessAccount(account: InsertMetaBusinessAccount): Promise<MetaBusinessAccount> {
     const [created] = await db
       .insert(metaBusinessAccounts)
-      .values(account)
+      .values([account])
       .onConflictDoUpdate({
         target: [metaBusinessAccounts.userId, metaBusinessAccounts.businessId],
         set: {
@@ -189,7 +189,7 @@ export class DatabaseStorage implements IStorage {
   async createMetaAdAccount(account: InsertMetaAdAccount): Promise<MetaAdAccount> {
     const [created] = await db
       .insert(metaAdAccounts)
-      .values(account)
+      .values([account])
       .onConflictDoUpdate({
         target: metaAdAccounts.id,
         set: {

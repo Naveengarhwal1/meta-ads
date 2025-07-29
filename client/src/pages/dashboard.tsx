@@ -1,16 +1,9 @@
 import { useEffect } from "react";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
-import { isUnauthorizedError } from "@/lib/authUtils";
-import Sidebar from "@/components/Sidebar";
-import StatsOverview from "@/components/StatsOverview";
-import ConnectedAccounts from "@/components/ConnectedAccounts";
-import SyncStatus from "@/components/SyncStatus";
-import RecentInsights from "@/components/RecentInsights";
-import TopPerformingCreatives from "@/components/TopPerformingCreatives";
 import { Button } from "@/components/ui/button";
 import { Link } from "wouter";
-import { Plus } from "lucide-react";
+import { Plus, Facebook } from "lucide-react";
 
 export default function Dashboard() {
   const { toast } = useToast();
@@ -69,10 +62,59 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden bg-gray-50">
-      <Sidebar />
-      
-      <div className="flex-1 flex flex-col overflow-hidden">
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <div className="flex justify-between items-center mb-8">
+          <div>
+            <h1 className="text-3xl font-bold text-gray-900">Meta Ads Copilot</h1>
+            <p className="text-gray-600 mt-2">AI-powered Meta advertising analytics and insights</p>
+          </div>
+          <div className="flex space-x-4">
+            <Link href="/meta-oauth">
+              <Button className="bg-blue-600 hover:bg-blue-700">
+                <Facebook className="h-4 w-4 mr-2" />
+                Connect Meta Account
+              </Button>
+            </Link>
+            <Link href="/ad-accounts">
+              <Button variant="outline">
+                <Plus className="h-4 w-4 mr-2" />
+                Manage Ad Accounts
+              </Button>
+            </Link>
+            <Button onClick={() => window.location.href = "/api/logout"} variant="outline">
+              Logout
+            </Button>
+          </div>
+        </div>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h3 className="text-lg font-semibold mb-4">Getting Started</h3>
+            <p className="text-gray-600 mb-4">Connect your Meta business account to start analyzing your ad performance.</p>
+            <Link href="/meta-oauth">
+              <Button size="sm">Connect Now</Button>
+            </Link>
+          </div>
+          
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h3 className="text-lg font-semibold mb-4">Ad Accounts</h3>
+            <p className="text-gray-600 mb-4">View and manage your connected Meta ad accounts.</p>
+            <Link href="/ad-accounts">
+              <Button size="sm" variant="outline">View Accounts</Button>
+            </Link>
+          </div>
+          
+          <div className="bg-white p-6 rounded-lg shadow">
+            <h3 className="text-lg font-semibold mb-4">AI Insights</h3>
+            <p className="text-gray-600 mb-4">Get AI-powered recommendations for your campaigns.</p>
+            <Button size="sm" variant="outline" disabled>
+              Coming Soon
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
         {/* Header */}
         <header className="bg-white border-b border-gray-200 px-6 py-4">
           <div className="flex items-center justify-between">

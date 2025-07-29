@@ -39,7 +39,7 @@ export async function getMetaAuthUrl(userId: string): Promise<string> {
 
   // Clean up old states (older than 10 minutes)
   const tenMinutesAgo = Date.now() - 10 * 60 * 1000;
-  for (const [key, value] of authStates.entries()) {
+  for (const [key, value] of Array.from(authStates.entries())) {
     if (value.timestamp < tenMinutesAgo) {
       authStates.delete(key);
     }
@@ -140,7 +140,6 @@ export async function handleMetaCallback(code: string, state: string): Promise<{
           for (const adAccount of adAccounts) {
             if (adAccount.account_status === 1) { // Active accounts only
               await storage.createMetaAdAccount({
-                id: adAccount.id,
                 businessAccountId: businessAccount.id,
                 accountId: adAccount.id,
                 accountName: adAccount.name,
