@@ -28,7 +28,7 @@ export default function AdAccounts() {
   const [syncingAccounts, setSyncingAccounts] = useState<Set<string>>(new Set());
 
   // Get ad accounts
-  const { data: adAccounts, isLoading, error, refetch } = useQuery({
+  const { data: adAccounts = [], isLoading, error, refetch } = useQuery({
     queryKey: ["/api/meta/ad-accounts"],
     enabled: isAuthenticated,
     retry: (failureCount, error) => {
@@ -194,7 +194,7 @@ export default function AdAccounts() {
           )}
 
           {/* No Accounts State */}
-          {!isLoading && !error && (!adAccounts || adAccounts.length === 0) && (
+          {!isLoading && !error && (!Array.isArray(adAccounts) || adAccounts.length === 0) && (
             <Card>
               <CardContent className="pt-6">
                 <div className="text-center py-12">
@@ -217,7 +217,7 @@ export default function AdAccounts() {
           )}
 
           {/* Ad Accounts Grid */}
-          {adAccounts && adAccounts.length > 0 && (
+          {Array.isArray(adAccounts) && adAccounts.length > 0 && (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {adAccounts.map((account: any) => {
                 const isSyncing = syncingAccounts.has(account.id) || syncMutation.isPending;

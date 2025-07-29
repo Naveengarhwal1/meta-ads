@@ -16,7 +16,7 @@ export default function MetaOAuth() {
   const [isConnecting, setIsConnecting] = useState(false);
 
   // Get existing business accounts
-  const { data: businessAccounts, isLoading, error } = useQuery({
+  const { data: businessAccounts = [], isLoading, error } = useQuery({
     queryKey: ["/api/meta/business-accounts"],
     enabled: isAuthenticated,
     retry: (failureCount, error) => {
@@ -115,7 +115,7 @@ export default function MetaOAuth() {
           </div>
 
           {/* Existing Accounts */}
-          {businessAccounts && businessAccounts.length > 0 && (
+          {Array.isArray(businessAccounts) && businessAccounts.length > 0 && (
             <Card className="mb-8">
               <CardHeader>
                 <CardTitle className="flex items-center">

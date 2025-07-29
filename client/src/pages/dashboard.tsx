@@ -115,43 +115,5 @@ export default function Dashboard() {
         </div>
       </div>
     </div>
-        {/* Header */}
-        <header className="bg-white border-b border-gray-200 px-6 py-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-              <p className="text-sm text-gray-500">Monitor your Meta ads performance and get AI-powered insights</p>
-            </div>
-            <div className="flex items-center space-x-4">
-              <div className="flex items-center space-x-2 text-sm text-gray-600">
-                <div className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></div>
-                <span>System online</span>
-              </div>
-              
-              <Link href="/meta-oauth">
-                <Button className="bg-primary hover:bg-primary/90">
-                  <Plus className="w-4 h-4 mr-2" />
-                  Connect Meta Account
-                </Button>
-              </Link>
-            </div>
-          </div>
-        </header>
-
-        {/* Main Content */}
-        <main className="flex-1 overflow-auto p-6">
-          <StatsOverview />
-          
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-8">
-            <ConnectedAccounts />
-            <SyncStatus />
-          </div>
-
-          <RecentInsights />
-          
-          <TopPerformingCreatives />
-        </main>
-      </div>
-    </div>
   );
 }

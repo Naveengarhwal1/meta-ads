@@ -39,7 +39,7 @@ export const users = pgTable("users", {
 
 // Meta Business accounts connected by users
 export const metaBusinessAccounts = pgTable("meta_business_accounts", {
-  id: varchar("id").primaryKey(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   businessId: varchar("business_id").notNull(),
   businessName: varchar("business_name").notNull(),
@@ -56,7 +56,7 @@ export const metaBusinessAccounts = pgTable("meta_business_accounts", {
 
 // Meta Ad accounts under business accounts
 export const metaAdAccounts = pgTable("meta_ad_accounts", {
-  id: varchar("id").primaryKey(),
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   businessAccountId: varchar("business_account_id").notNull().references(() => metaBusinessAccounts.id, { onDelete: 'cascade' }),
   accountId: varchar("account_id").notNull(),
   accountName: varchar("account_name").notNull(),
