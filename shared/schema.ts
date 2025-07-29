@@ -1,0 +1,461 @@
+import { sql, relations } from 'drizzle-orm';
+import {
+  index,
+  jsonb,
+  pgTable,
+  timestamp,
+  varchar,
+  text,
+  bigint,
+  decimal,
+  boolean,
+  integer,
+  unique,
+} from "drizzle-orm/pg-core";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod";
+
+// Session storage table (required for Replit Auth)
+export const sessions = pgTable(
+  "sessions",
+  {
+    sid: varchar("sid").primaryKey(),
+    sess: jsonb("sess").notNull(),
+    expire: timestamp("expire").notNull(),
+  },
+  (table) => [index("IDX_session_expire").on(table.expire)],
+);
+
+// User storage table (required for Replit Auth)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  email: varchar("email").unique(),
+  firstName: varchar("first_name"),
+  lastName: varchar("last_name"),
+  profileImageUrl: varchar("profile_image_url"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+});
+
+// Meta Business accounts connected by users
+export const metaBusinessAccounts = pgTable("meta_business_accounts", {
+  id: varchar("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  businessId: varchar("business_id").notNull(),
+  businessName: varchar("business_name").notNull(),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"),
+  tokenExpiresAt: timestamp("token_expires_at"),
+  isActive: boolean("is_active").default(true),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_meta_business_user_id").on(table.userId),
+  unique("unique_user_business").on(table.userId, table.businessId),
+]);
+
+// Meta Ad accounts under business accounts
+export const metaAdAccounts = pgTable("meta_ad_accounts", {
+  id: varchar("id").primaryKey(),
+  businessAccountId: varchar("business_account_id").notNull().references(() => metaBusinessAccounts.id, { onDelete: 'cascade' }),
+  accountId: varchar("account_id").notNull(),
+  accountName: varchar("account_name").notNull(),
+  currency: varchar("currency", { length: 3 }).notNull(),
+  timezone: varchar("timezone").notNull(),
+  isActive: boolean("is_active").default(true),
+  lastSyncAt: timestamp("last_sync_at"),
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_ad_accounts_business").on(table.businessAccountId),
+  index("idx_ad_accounts_last_sync").on(table.lastSyncAt),
+]);
+
+// Campaigns table
+export const campaigns = pgTable("campaigns", {
+  id: varchar("id").primaryKey(),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  status: varchar("status").notNull(),
+  objective: varchar("objective").notNull(),
+  buyingType: varchar("buying_type"),
+  dailyBudget: decimal("daily_budget", { precision: 12, scale: 2 }),
+  lifetimeBudget: decimal("lifetime_budget", { precision: 12, scale: 2 }),
+  startTime: timestamp("start_time"),
+  stopTime: timestamp("stop_time"),
+  isActive: boolean("is_active").default(true),
+  createdTime: timestamp("created_time"),
+  updatedTime: timestamp("updated_time"),
+  lastSyncAt: timestamp("last_sync_at").defaultNow(),
+}, (table) => [
+  index("idx_campaigns_ad_account").on(table.adAccountId),
+  index("idx_campaigns_status").on(table.status),
+  index("idx_campaigns_objective").on(table.objective),
+  index("idx_campaigns_last_sync").on(table.lastSyncAt),
+]);
+
+// Ad Sets table
+export const adSets = pgTable("ad_sets", {
+  id: varchar("id").primaryKey(),
+  campaignId: varchar("campaign_id").notNull().references(() => campaigns.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  status: varchar("status").notNull(),
+  bidStrategy: varchar("bid_strategy"),
+  dailyBudget: decimal("daily_budget", { precision: 12, scale: 2 }),
+  lifetimeBudget: decimal("lifetime_budget", { precision: 12, scale: 2 }),
+  startTime: timestamp("start_time"),
+  endTime: timestamp("end_time"),
+  targeting: jsonb("targeting"),
+  bidAmount: decimal("bid_amount", { precision: 12, scale: 4 }),
+  isActive: boolean("is_active").default(true),
+  createdTime: timestamp("created_time"),
+  updatedTime: timestamp("updated_time"),
+  lastSyncAt: timestamp("last_sync_at").defaultNow(),
+}, (table) => [
+  index("idx_adsets_campaign").on(table.campaignId),
+  index("idx_adsets_status").on(table.status),
+  index("idx_adsets_last_sync").on(table.lastSyncAt),
+]);
+
+// Ads table
+export const ads = pgTable("ads", {
+  id: varchar("id").primaryKey(),
+  adSetId: varchar("ad_set_id").notNull().references(() => adSets.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  status: varchar("status").notNull(),
+  creativeId: varchar("creative_id"),
+  bidInfo: jsonb("bid_info"),
+  targeting: jsonb("targeting"),
+  isActive: boolean("is_active").default(true),
+  createdTime: timestamp("created_time"),
+  updatedTime: timestamp("updated_time"),
+  lastSyncAt: timestamp("last_sync_at").defaultNow(),
+}, (table) => [
+  index("idx_ads_adset").on(table.adSetId),
+  index("idx_ads_status").on(table.status),
+  index("idx_ads_creative").on(table.creativeId),
+  index("idx_ads_last_sync").on(table.lastSyncAt),
+]);
+
+// Creatives table
+export const creatives = pgTable("creatives", {
+  id: varchar("id").primaryKey(),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  name: varchar("name"),
+  title: text("title"),
+  body: text("body"),
+  imageUrl: text("image_url"),
+  videoUrl: text("video_url"),
+  callToActionType: varchar("call_to_action_type"),
+  linkUrl: text("link_url"),
+  objectStorySpec: jsonb("object_story_spec"),
+  isActive: boolean("is_active").default(true),
+  createdTime: timestamp("created_time"),
+  updatedTime: timestamp("updated_time"),
+  lastSyncAt: timestamp("last_sync_at").defaultNow(),
+}, (table) => [
+  index("idx_creatives_ad_account").on(table.adAccountId),
+  index("idx_creatives_last_sync").on(table.lastSyncAt),
+]);
+
+// Performance insights table (partitioned by date for better performance)
+export const adInsights = pgTable("ad_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  dateStart: timestamp("date_start").notNull(),
+  dateStop: timestamp("date_stop").notNull(),
+  adId: varchar("ad_id").references(() => ads.id, { onDelete: 'cascade' }),
+  adSetId: varchar("ad_set_id").references(() => adSets.id, { onDelete: 'cascade' }),
+  campaignId: varchar("campaign_id").references(() => campaigns.id, { onDelete: 'cascade' }),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  impressions: bigint("impressions", { mode: 'number' }).default(0),
+  clicks: bigint("clicks", { mode: 'number' }).default(0),
+  reach: bigint("reach", { mode: 'number' }).default(0),
+  frequency: decimal("frequency", { precision: 10, scale: 4 }).default('0'),
+  spend: decimal("spend", { precision: 12, scale: 2 }).default('0'),
+  cpc: decimal("cpc", { precision: 10, scale: 4 }),
+  cpm: decimal("cpm", { precision: 10, scale: 4 }),
+  ctr: decimal("ctr", { precision: 8, scale: 6 }),
+  cpp: decimal("cpp", { precision: 10, scale: 4 }),
+  conversions: decimal("conversions", { precision: 10, scale: 4 }).default('0'),
+  conversionValue: decimal("conversion_value", { precision: 12, scale: 2 }).default('0'),
+  costPerConversion: decimal("cost_per_conversion", { precision: 10, scale: 4 }),
+  roas: decimal("roas", { precision: 8, scale: 4 }),
+  uniqueClicks: bigint("unique_clicks", { mode: 'number' }).default(0),
+  videoViews: bigint("video_views", { mode: 'number' }).default(0),
+  video25PercentViews: bigint("video_25_percent_views", { mode: 'number' }).default(0),
+  video50PercentViews: bigint("video_50_percent_views", { mode: 'number' }).default(0),
+  video75PercentViews: bigint("video_75_percent_views", { mode: 'number' }).default(0),
+  video100PercentViews: bigint("video_100_percent_views", { mode: 'number' }).default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_insights_date_start").on(table.dateStart),
+  index("idx_insights_ad_account").on(table.adAccountId),
+  index("idx_insights_campaign").on(table.campaignId),
+  index("idx_insights_adset").on(table.adSetId),
+  index("idx_insights_ad").on(table.adId),
+  // Composite indexes for common query patterns
+  index("idx_insights_account_date").on(table.adAccountId, table.dateStart),
+  index("idx_insights_campaign_date").on(table.campaignId, table.dateStart),
+]);
+
+// Action statistics table for conversion tracking
+export const adActions = pgTable("ad_actions", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  insightId: varchar("insight_id").notNull().references(() => adInsights.id, { onDelete: 'cascade' }),
+  adId: varchar("ad_id").references(() => ads.id, { onDelete: 'cascade' }),
+  actionType: varchar("action_type").notNull(),
+  value: decimal("value", { precision: 12, scale: 2 }).default('0'),
+  count: integer("count").default(0),
+  attribution1dClick: integer("attribution_1d_click").default(0),
+  attribution7dClick: integer("attribution_7d_click").default(0),
+  attribution28dClick: integer("attribution_28d_click").default(0),
+  attribution1dView: integer("attribution_1d_view").default(0),
+  attribution7dView: integer("attribution_7d_view").default(0),
+  attribution28dView: integer("attribution_28d_view").default(0),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_actions_insight").on(table.insightId),
+  index("idx_actions_ad").on(table.adId),
+  index("idx_actions_type").on(table.actionType),
+]);
+
+// AI insights generated by Mastra agents
+export const aiInsights = pgTable("ai_insights", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  adAccountId: varchar("ad_account_id").references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  campaignId: varchar("campaign_id").references(() => campaigns.id, { onDelete: 'cascade' }),
+  type: varchar("type").notNull(), // 'creative_performance', 'audience_optimization', 'budget_recommendation', etc.
+  title: varchar("title").notNull(),
+  description: text("description").notNull(),
+  confidence: decimal("confidence", { precision: 5, scale: 4 }), // 0.0 to 1.0
+  impact: varchar("impact"), // 'high', 'medium', 'low'
+  actionable: boolean("actionable").default(true),
+  metadata: jsonb("metadata"), // Additional structured data
+  isBookmarked: boolean("is_bookmarked").default(false),
+  isArchived: boolean("is_archived").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_insights_user").on(table.userId),
+  index("idx_insights_account").on(table.adAccountId),
+  index("idx_insights_type").on(table.type),
+  index("idx_insights_created").on(table.createdAt),
+]);
+
+// Data sync jobs tracking
+export const syncJobs = pgTable("sync_jobs", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  jobType: varchar("job_type").notNull(), // 'campaigns', 'insights', 'creatives', 'full_sync'
+  status: varchar("status").notNull().default('pending'), // 'pending', 'running', 'completed', 'failed'
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  errorMessage: text("error_message"),
+  recordsProcessed: integer("records_processed").default(0),
+  totalRecords: integer("total_records"),
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_sync_jobs_user").on(table.userId),
+  index("idx_sync_jobs_account").on(table.adAccountId),
+  index("idx_sync_jobs_status").on(table.status),
+  index("idx_sync_jobs_created").on(table.createdAt),
+]);
+
+// Relations
+export const usersRelations = relations(users, ({ many }) => ({
+  metaBusinessAccounts: many(metaBusinessAccounts),
+  aiInsights: many(aiInsights),
+  syncJobs: many(syncJobs),
+}));
+
+export const metaBusinessAccountsRelations = relations(metaBusinessAccounts, ({ one, many }) => ({
+  user: one(users, {
+    fields: [metaBusinessAccounts.userId],
+    references: [users.id],
+  }),
+  adAccounts: many(metaAdAccounts),
+}));
+
+export const metaAdAccountsRelations = relations(metaAdAccounts, ({ one, many }) => ({
+  businessAccount: one(metaBusinessAccounts, {
+    fields: [metaAdAccounts.businessAccountId],
+    references: [metaBusinessAccounts.id],
+  }),
+  campaigns: many(campaigns),
+  creatives: many(creatives),
+  insights: many(adInsights),
+  syncJobs: many(syncJobs),
+}));
+
+export const campaignsRelations = relations(campaigns, ({ one, many }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [campaigns.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+  adSets: many(adSets),
+  insights: many(adInsights),
+  aiInsights: many(aiInsights),
+}));
+
+export const adSetsRelations = relations(adSets, ({ one, many }) => ({
+  campaign: one(campaigns, {
+    fields: [adSets.campaignId],
+    references: [campaigns.id],
+  }),
+  ads: many(ads),
+  insights: many(adInsights),
+}));
+
+export const adsRelations = relations(ads, ({ one, many }) => ({
+  adSet: one(adSets, {
+    fields: [ads.adSetId],
+    references: [adSets.id],
+  }),
+  insights: many(adInsights),
+  actions: many(adActions),
+}));
+
+export const creativesRelations = relations(creatives, ({ one }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [creatives.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+}));
+
+export const adInsightsRelations = relations(adInsights, ({ one, many }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [adInsights.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+  campaign: one(campaigns, {
+    fields: [adInsights.campaignId],
+    references: [campaigns.id],
+  }),
+  adSet: one(adSets, {
+    fields: [adInsights.adSetId],
+    references: [adSets.id],
+  }),
+  ad: one(ads, {
+    fields: [adInsights.adId],
+    references: [ads.id],
+  }),
+  actions: many(adActions),
+}));
+
+export const adActionsRelations = relations(adActions, ({ one }) => ({
+  insight: one(adInsights, {
+    fields: [adActions.insightId],
+    references: [adInsights.id],
+  }),
+  ad: one(ads, {
+    fields: [adActions.adId],
+    references: [ads.id],
+  }),
+}));
+
+export const aiInsightsRelations = relations(aiInsights, ({ one }) => ({
+  user: one(users, {
+    fields: [aiInsights.userId],
+    references: [users.id],
+  }),
+  adAccount: one(metaAdAccounts, {
+    fields: [aiInsights.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+  campaign: one(campaigns, {
+    fields: [aiInsights.campaignId],
+    references: [campaigns.id],
+  }),
+}));
+
+export const syncJobsRelations = relations(syncJobs, ({ one }) => ({
+  user: one(users, {
+    fields: [syncJobs.userId],
+    references: [users.id],
+  }),
+  adAccount: one(metaAdAccounts, {
+    fields: [syncJobs.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+}));
+
+// Insert schemas
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMetaBusinessAccountSchema = createInsertSchema(metaBusinessAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertMetaAdAccountSchema = createInsertSchema(metaAdAccounts).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCampaignSchema = createInsertSchema(campaigns).omit({
+  lastSyncAt: true,
+});
+
+export const insertAdSetSchema = createInsertSchema(adSets).omit({
+  lastSyncAt: true,
+});
+
+export const insertAdSchema = createInsertSchema(ads).omit({
+  lastSyncAt: true,
+});
+
+export const insertCreativeSchema = createInsertSchema(creatives).omit({
+  lastSyncAt: true,
+});
+
+export const insertAdInsightSchema = createInsertSchema(adInsights).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAdActionSchema = createInsertSchema(adActions).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertAiInsightSchema = createInsertSchema(aiInsights).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertSyncJobSchema = createInsertSchema(syncJobs).omit({
+  id: true,
+  createdAt: true,
+});
+
+// Types
+export type UpsertUser = typeof users.$inferInsert;
+export type User = typeof users.$inferSelect;
+export type MetaBusinessAccount = typeof metaBusinessAccounts.$inferSelect;
+export type InsertMetaBusinessAccount = z.infer<typeof insertMetaBusinessAccountSchema>;
+export type MetaAdAccount = typeof metaAdAccounts.$inferSelect;
+export type InsertMetaAdAccount = z.infer<typeof insertMetaAdAccountSchema>;
+export type Campaign = typeof campaigns.$inferSelect;
+export type InsertCampaign = z.infer<typeof insertCampaignSchema>;
+export type AdSet = typeof adSets.$inferSelect;
+export type InsertAdSet = z.infer<typeof insertAdSetSchema>;
+export type Ad = typeof ads.$inferSelect;
+export type InsertAd = z.infer<typeof insertAdSchema>;
+export type Creative = typeof creatives.$inferSelect;
+export type InsertCreative = z.infer<typeof insertCreativeSchema>;
+export type AdInsight = typeof adInsights.$inferSelect;
+export type InsertAdInsight = z.infer<typeof insertAdInsightSchema>;
+export type AdAction = typeof adActions.$inferSelect;
+export type InsertAdAction = z.infer<typeof insertAdActionSchema>;
+export type AiInsight = typeof aiInsights.$inferSelect;
+export type InsertAiInsight = z.infer<typeof insertAiInsightSchema>;
+export type SyncJob = typeof syncJobs.$inferSelect;
+export type InsertSyncJob = z.infer<typeof insertSyncJobSchema>;

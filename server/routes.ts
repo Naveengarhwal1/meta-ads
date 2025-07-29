@@ -1,0 +1,316 @@
+import type { Express } from "express";
+import { createServer, type Server } from "http";
+import { storage } from "./storage";
+import { setupAuth, isAuthenticated } from "./replitAuth";
+import { initializeMetaAuth, getMetaAuthUrl, handleMetaCallback } from "./services/metaAuth";
+import { mcpClient } from "./services/mcpClient";
+import { etlPipeline } from "./services/etlPipeline";
+import { mastraAgent } from "./services/mastraAgent";
+import { z } from "zod";
+import { insertMetaAdAccountSchema } from "@shared/schema";
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // Initialize services
+  await initializeMetaAuth();
+  await mcpClient.initialize();
+  await mastraAgent.initialize();
+
+  // Auth routes
+  app.get('/api/auth/user', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const user = await storage.getUser(userId);
+      res.json(user);
+    } catch (error) {
+      console.error("Error fetching user:", error);
+      res.status(500).json({ message: "Failed to fetch user" });
+    }
+  });
+
+  // Meta OAuth routes
+  app.get('/api/meta/auth-url', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const authUrl = await getMetaAuthUrl(userId);
+      res.json({ authUrl });
+    } catch (error) {
+      console.error("Error getting Meta auth URL:", error);
+      res.status(500).json({ message: "Failed to get Meta authentication URL" });
+    }
+  });
+
+  app.get('/api/meta/callback', async (req, res) => {
+    try {
+      const { code, state } = req.query;
+      if (!code || !state) {
+        return res.status(400).json({ message: "Missing authorization code or state" });
+      }
+
+      const result = await handleMetaCallback(code as string, state as string);
+      
+      // Redirect to dashboard with success message
+      res.redirect(`/?meta_connected=true&business_name=${encodeURIComponent(result.businessName)}`);
+    } catch (error) {
+      console.error("Error handling Meta callback:", error);
+      res.redirect('/?meta_error=true');
+    }
+  });
+
+  // Meta Business Account routes
+  app.get('/api/meta/business-accounts', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const accounts = await storage.getMetaBusinessAccountsByUser(userId);
+      res.json(accounts);
+    } catch (error) {
+      console.error("Error fetching business accounts:", error);
+      res.status(500).json({ message: "Failed to fetch business accounts" });
+    }
+  });
+
+  // Meta Ad Account routes
+  app.get('/api/meta/ad-accounts', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const accounts = await storage.getMetaAdAccountsByUser(userId);
+      res.json(accounts);
+    } catch (error) {
+      console.error("Error fetching ad accounts:", error);
+      res.status(500).json({ message: "Failed to fetch ad accounts" });
+    }
+  });
+
+  app.post('/api/meta/ad-accounts/:accountId/sync', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { accountId } = req.params;
+      const { syncType = 'full_sync' } = req.body;
+
+      // Validate user has access to this ad account
+      const account = await storage.getMetaAdAccount(accountId);
+      if (!account) {
+        return res.status(404).json({ message: "Ad account not found" });
+      }
+
+      // Check if user owns this account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === accountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Start sync job
+      const syncJob = await etlPipeline.startSync(userId, accountId, syncType);
+      res.json({ 
+        message: "Sync started successfully",
+        jobId: syncJob.id,
+        status: syncJob.status 
+      });
+    } catch (error) {
+      console.error("Error starting sync:", error);
+      res.status(500).json({ message: "Failed to start sync" });
+    }
+  });
+
+  // Sync Jobs routes
+  app.get('/api/sync-jobs', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, limit } = req.query;
+
+      let jobs;
+      if (adAccountId) {
+        jobs = await storage.getSyncJobsByAdAccount(adAccountId as string, limit ? parseInt(limit as string) : undefined);
+      } else {
+        jobs = await storage.getSyncJobsByUser(userId, limit ? parseInt(limit as string) : undefined);
+      }
+
+      res.json(jobs);
+    } catch (error) {
+      console.error("Error fetching sync jobs:", error);
+      res.status(500).json({ message: "Failed to fetch sync jobs" });
+    }
+  });
+
+  // Campaign routes
+  app.get('/api/campaigns', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      const campaigns = await storage.getCampaignsByAdAccount(adAccountId as string);
+      res.json(campaigns);
+    } catch (error) {
+      console.error("Error fetching campaigns:", error);
+      res.status(500).json({ message: "Failed to fetch campaigns" });
+    }
+  });
+
+  // Analytics routes
+  app.get('/api/analytics/summary', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, startDate, endDate } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      const summary = await storage.getAdAccountSummary(
+        adAccountId as string,
+        startDate ? new Date(startDate as string) : undefined,
+        endDate ? new Date(endDate as string) : undefined
+      );
+
+      res.json(summary);
+    } catch (error) {
+      console.error("Error fetching analytics summary:", error);
+      res.status(500).json({ message: "Failed to fetch analytics summary" });
+    }
+  });
+
+  app.get('/api/analytics/top-creatives', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, limit } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      const topCreatives = await storage.getTopPerformingCreatives(
+        adAccountId as string,
+        limit ? parseInt(limit as string) : undefined
+      );
+
+      res.json(topCreatives);
+    } catch (error) {
+      console.error("Error fetching top creatives:", error);
+      res.status(500).json({ message: "Failed to fetch top creatives" });
+    }
+  });
+
+  // AI Insights routes
+  app.get('/api/ai-insights', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, limit } = req.query;
+
+      let insights;
+      if (adAccountId) {
+        // Validate user has access to this ad account
+        const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+        const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+        if (!hasAccess) {
+          return res.status(403).json({ message: "Access denied to this ad account" });
+        }
+        insights = await storage.getAiInsightsByAdAccount(adAccountId as string, limit ? parseInt(limit as string) : undefined);
+      } else {
+        insights = await storage.getAiInsightsByUser(userId, limit ? parseInt(limit as string) : undefined);
+      }
+
+      res.json(insights);
+    } catch (error) {
+      console.error("Error fetching AI insights:", error);
+      res.status(500).json({ message: "Failed to fetch AI insights" });
+    }
+  });
+
+  app.post('/api/ai-insights/:insightId/bookmark', isAuthenticated, async (req: any, res) => {
+    try {
+      const { insightId } = req.params;
+      const { isBookmarked } = req.body;
+
+      await storage.updateAiInsightBookmark(insightId, isBookmarked);
+      res.json({ message: "Bookmark updated successfully" });
+    } catch (error) {
+      console.error("Error updating bookmark:", error);
+      res.status(500).json({ message: "Failed to update bookmark" });
+    }
+  });
+
+  app.post('/api/ai-insights/generate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.body;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Generate insights using Mastra agent
+      const insights = await mastraAgent.generateInsights(userId, adAccountId);
+      res.json({ 
+        message: "Insights generated successfully",
+        count: insights.length,
+        insights 
+      });
+    } catch (error) {
+      console.error("Error generating insights:", error);
+      res.status(500).json({ message: "Failed to generate insights" });
+    }
+  });
+
+  // Health check route
+  app.get('/api/health', async (req, res) => {
+    try {
+      const mcpStatus = await mcpClient.getStatus();
+      const mastraStatus = await mastraAgent.getStatus();
+      
+      res.json({
+        status: 'healthy',
+        timestamp: new Date().toISOString(),
+        services: {
+          mcp: mcpStatus,
+          mastra: mastraStatus,
+          database: 'connected'
+        }
+      });
+    } catch (error) {
+      console.error("Health check failed:", error);
+      res.status(500).json({
+        status: 'unhealthy',
+        timestamp: new Date().toISOString(),
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  });
+
+  const httpServer = createServer(app);
+  return httpServer;
+}
