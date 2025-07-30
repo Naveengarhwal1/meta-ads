@@ -252,7 +252,7 @@ class ETLPipeline {
       if (businessAssets.data) {
         for (const page of businessAssets.data) {
           try {
-            const leadFormsResponse = await metaGraphAPI.getLeadForms(accessToken, page.id);
+            const leadFormsResponse = await metaGraphAPI.getLeadForms(accessToken, (page as any).id);
             
             if (leadFormsResponse.data) {
               for (const formData of leadFormsResponse.data) {
@@ -274,12 +274,12 @@ class ETLPipeline {
                   });
                   processedCount++;
                 } catch (error) {
-                  console.error(`Error storing lead form ${formData.id}:`, error);
+                  console.error(`Error storing lead form ${(formData as any).id}:`, error);
                 }
               }
             }
           } catch (error) {
-            console.error(`Error fetching lead forms for page ${page.id}:`, error);
+            console.error(`Error fetching lead forms for page ${(page as any).id}:`, error);
           }
         }
       }
@@ -330,7 +330,7 @@ class ETLPipeline {
                 });
                 processedCount++;
               } catch (error) {
-                console.error(`Error storing business asset ${data.id}:`, error);
+                console.error(`Error storing business asset ${(assetData as any).id}:`, error);
               }
             }
           }
@@ -461,7 +461,7 @@ class ETLPipeline {
           
           processedCount++;
         } catch (error) {
-          console.error(`Error syncing campaign ${data.id}:`, error);
+          console.error(`Error syncing campaign ${(campaignData as any).id}:`, error);
           // Continue with other campaigns
         }
       }
@@ -506,7 +506,7 @@ class ETLPipeline {
           await this.syncAds(data.id, accessToken);
           
         } catch (error) {
-          console.error(`Error syncing ad set ${data.id}:`, error);
+          console.error(`Error syncing ad set ${(adSetData as any).id}:`, error);
         }
       }
     } catch (error) {
@@ -538,7 +538,7 @@ class ETLPipeline {
           await storage.upsertAd(ad);
           
         } catch (error) {
-          console.error(`Error syncing ad ${data.id}:`, error);
+          console.error(`Error syncing ad ${(adData as any).id}:`, error);
         }
       }
     } catch (error) {
@@ -578,7 +578,7 @@ class ETLPipeline {
           processedCount++;
           
         } catch (error) {
-          console.error(`Error syncing creative ${data.id}:`, error);
+          console.error(`Error syncing creative ${(creativeData as any).id}:`, error);
         }
       }
 
@@ -898,7 +898,7 @@ class ETLPipeline {
                   addToWishlist: eventCounts['AddToWishlist'] || 0,
                   searches: eventCounts['Search'] || 0,
                   customEvents: eventCounts['CustomEvent'] || 0,
-                  averageMatchQuality: 0.85, // Default for API-based data
+                  averageMatchQuality: "0.85", // Default for API-based data
                   highQualityEvents: Math.floor(totalEvents * 0.85),
                   lowQualityEvents: Math.floor(totalEvents * 0.15),
                 });
@@ -910,7 +910,7 @@ class ETLPipeline {
           }
         }
       } catch (error) {
-        console.error(`Error accessing business assets for pixel stats: ${error.message}`);
+        console.error(`Error accessing business assets for pixel stats: ${(error as any).message}`);
         // Continue without pixel stats if business permissions are missing
         return 0;
       }
@@ -948,7 +948,7 @@ class ETLPipeline {
               description: data.description,
               eventType: data.event_type,
               rule: data.rule,
-              defaultConversionValue: data.default_conversion_value ? parseFloat(data.default_conversion_value.toString()) : null,
+              defaultConversionValue: data.default_conversion_value ? data.default_conversion_value.toString() : null,
               conversionValueCurrency: data.conversion_value_currency,
               isActive: !data.is_archived,
               creationTime: data.creation_time ? new Date(data.creation_time) : new Date(),
@@ -960,7 +960,7 @@ class ETLPipeline {
         }
       }
     } catch (error) {
-      console.error(`Error syncing custom conversions: ${error.message}`);
+      console.error(`Error syncing custom conversions: ${(error as any).message}`);
       // Don't throw error - allow other sync operations to continue
       return 0;
     }
