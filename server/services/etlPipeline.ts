@@ -24,7 +24,7 @@ class ETLPipeline {
   async startSync(
     userId: string, 
     adAccountId: string, 
-    syncType: 'campaigns' | 'insights' | 'creatives' | 'full_sync' = 'full_sync',
+    syncType: 'campaigns' | 'insights' | 'creatives' | 'audiences' | 'lead_forms' | 'business_assets' | 'enhanced_insights' | 'full_sync' = 'full_sync',
     options: SyncOptions = {}
   ): Promise<SyncJob> {
     // Check if sync is already running for this account
@@ -154,8 +154,8 @@ class ETLPipeline {
     let processedCount = 0;
 
     try {
-      // Sync Custom Audiences
-      const customAudiencesResponse = await metaGraphAPI.getCustomAudiences(accessToken, `act_${metaAdAccountId}`);
+      // Sync Custom Audiences  
+      const customAudiencesResponse = await metaGraphAPI.getCustomAudiences(accessToken, metaAdAccountId);
       
       if (customAudiencesResponse.data) {
         for (const audienceData of customAudiencesResponse.data) {
@@ -186,7 +186,7 @@ class ETLPipeline {
       }
 
       // Sync Saved Audiences
-      const savedAudiencesResponse = await metaGraphAPI.getSavedAudiences(accessToken, `act_${metaAdAccountId}`);
+      const savedAudiencesResponse = await metaGraphAPI.getSavedAudiences(accessToken, metaAdAccountId);
       
       if (savedAudiencesResponse.data) {
         for (const audienceData of savedAudiencesResponse.data) {

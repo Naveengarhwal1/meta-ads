@@ -6,7 +6,7 @@
 import axios, { AxiosInstance } from 'axios';
 
 // Constants from meta-ads-mcp
-const META_GRAPH_API_VERSION = "v21.0"; // Using v21.0 for consistency with our OAuth
+const META_GRAPH_API_VERSION = "v22.0"; // Updated to v22.0 to match meta-ads-mcp
 const META_GRAPH_API_BASE = `https://graph.facebook.com/${META_GRAPH_API_VERSION}`;
 const USER_AGENT = "meta-ads-copilot/1.0";
 

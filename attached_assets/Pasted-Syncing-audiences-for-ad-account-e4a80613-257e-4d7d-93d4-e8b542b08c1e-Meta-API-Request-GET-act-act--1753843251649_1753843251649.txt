@@ -1,0 +1,40 @@
+Syncing audiences for ad account e4a80613-257e-4d7d-93d4-e8b542b08c1e
+Meta API Request: GET act_act_533972595475428/customaudiences
+Meta Graph API Error: {
+  message: "Unsupported get request. Object with ID 'act_act_533972595475428' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+  type: 'GraphMethodException',
+  code: 100,
+  error_subcode: 33,
+  fbtrace_id: 'AGbby14eQTGOYwp2FV9L0jp'
+}
+Meta API request failed for act_act_533972595475428/customaudiences: MetaGraphAPIError: Unsupported get request. Object with ID 'act_act_533972595475428' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api
+    at <anonymous> (/home/runner/workspace/server/services/metaGraphApi.ts:65:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Axios.request (file:///home/runner/workspace/node_modules/axios/lib/core/Axios.js:40:14)
+    at async MetaGraphAPI.makeRequest (/home/runner/workspace/server/services/metaGraphApi.ts:101:24)
+    at async ETLPipeline.syncAudiences (/home/runner/workspace/server/services/etlPipeline.ts:158:39)
+    at async ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:86:30) {
+  errorData: {
+    message: "Unsupported get request. Object with ID 'act_act_533972595475428' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+    type: 'GraphMethodException',
+    code: 100,
+    error_subcode: 33,
+    fbtrace_id: 'AGbby14eQTGOYwp2FV9L0jp'
+  }
+}
+Error syncing audiences for account e4a80613-257e-4d7d-93d4-e8b542b08c1e: MetaGraphAPIError: Unsupported get request. Object with ID 'act_act_533972595475428' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api
+    at <anonymous> (/home/runner/workspace/server/services/metaGraphApi.ts:65:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Axios.request (file:///home/runner/workspace/node_modules/axios/lib/core/Axios.js:40:14)
+    at async MetaGraphAPI.makeRequest (/home/runner/workspace/server/services/metaGraphApi.ts:101:24)
+    at async ETLPipeline.syncAudiences (/home/runner/workspace/server/services/etlPipeline.ts:158:39)
+    at async ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:86:30) {
+  errorData: {
+    message: "Unsupported get request. Object with ID 'act_act_533972595475428' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+    type: 'GraphMethodException',
+    code: 100,
+    error_subcode: 33,
+    fbtrace_id: 'AGbby14eQTGOYwp2FV9L0jp'
+  }
+}
+Sync job c52d2c2f-0830-44dc-a896-0622919c53fa completed successfully. Processed 0 records.

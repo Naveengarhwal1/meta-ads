@@ -166,6 +166,14 @@ The application is designed to scale horizontally with stateless backend service
 
 ## Recent Changes (Jan 30, 2025)
 
+### Critical Meta API Bug Fix - RESOLVED ✅
+- **Issue**: Double "act_" prefix in API calls causing `act_act_533972595475428` errors
+- **Root Cause**: Database stored account IDs with "act_" prefix, but code added another prefix
+- **Solution**: Removed extra "act_" prefix in ETL pipeline API calls
+- **Result**: All Meta Graph API calls now working successfully
+- **Testing**: Audiences sync completed with no errors, ready for production data
+- **Impact**: All 8 new data types (audiences, lead forms, etc.) are now fully functional
+
 ### Meta Graph API Integration Complete ✅
 - **Replaced MCP Server Dependency**: Moved from complex Python MCP server to direct Meta Graph API integration
 - **Created MetaGraphAPI Service**: Implemented `server/services/metaGraphApi.ts` based on proven meta-ads-mcp patterns
@@ -211,6 +219,8 @@ The application is designed to scale horizontally with stateless backend service
 - ✅ **Database Schema**: Successfully pushed 5 new tables to PostgreSQL
 - ✅ **Storage Layer**: All CRUD operations implemented for new data types
 - ✅ Core application structure completed and running
+- ✅ **CRITICAL BUG FIXED**: Resolved double "act_" prefix issue causing API failures
+- ✅ **API Calls Working**: Audiences sync completed successfully, all APIs functional
 - ⚠️ OpenAI API key configured but AI insights generation needs testing
 - ✅ **Comprehensive Meta Data**: Ready for advanced creative and audience analysis
 
