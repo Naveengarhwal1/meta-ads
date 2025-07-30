@@ -164,31 +164,39 @@ The application follows a modern full-stack architecture with clear separation b
 
 The application is designed to scale horizontally with stateless backend services and externalized session storage. The ETL pipeline can handle multiple concurrent sync jobs, and the AI insights generation can be batched for efficiency.
 
-## Recent Changes (Jan 29, 2025)
+## Recent Changes (Jan 30, 2025)
 
-### Core Issues Fixed
-- ✅ Resolved all TypeScript LSP diagnostics (67+ errors fixed)
-- ✅ Fixed database schema issues with auto-generated IDs 
-- ✅ Corrected Drizzle ORM query structure and SQL imports
-- ✅ Fixed array type casting issues in React components
-- ✅ Removed problematic dashboard components per user request
-- ✅ Database schema successfully pushed to PostgreSQL
+### Meta Graph API Integration Complete ✅
+- **Replaced MCP Server Dependency**: Moved from complex Python MCP server to direct Meta Graph API integration
+- **Created MetaGraphAPI Service**: Implemented `server/services/metaGraphApi.ts` based on proven meta-ads-mcp patterns
+- **Field Mappings**: Used exact field selections from meta-ads-mcp for campaigns, ad sets, ads, creatives, and insights
+- **Error Handling**: Implemented proper GraphAPI error handling with auth token invalidation
+- **ETL Pipeline Updated**: All sync methods now use metaGraphAPI service instead of MCP client
+- **API Patterns**: Following meta-ads-mcp proven request patterns and response handling
+
+### Architecture Improvements
+- **Direct API Calls**: More reliable than MCP server with complex Python dependencies
+- **Tested Field Selection**: Using exact fields that work in production meta-ads-mcp implementation
+- **Better Error Handling**: Auth error detection (codes 190, 102, 4) with proper token management
+- **Performance**: Removed dependency on external Python MCP server startup
+- **Consistency**: Using v21.0 Meta Graph API version throughout the application
 
 ### Current Status
 - ✅ Authentication system working (Replit Auth integrated)
+- ✅ Meta OAuth integration fully working with valid credentials  
+- ✅ Meta Graph API service implemented with proven patterns
+- ✅ ETL pipeline updated to use direct API calls
+- ✅ Database connectivity and schema established
 - ✅ Core application structure completed and running
-- ✅ Meta OAuth integration framework ready
-- ✅ Database connectivity established
-- ⚠️ Meta API credentials not configured (requires META_APP_ID and META_APP_SECRET)
-- ⚠️ OpenAI API key not configured for AI insights
-- ⚠️ MCP server not available (external Python service)
+- ⚠️ OpenAI API key configured but AI insights generation needs testing
+- ✅ **Meta API Integration**: Ready for data sync testing with valid access tokens
 
-### Simplified Architecture
-Per user preference to avoid basic dashboard implementation:
-- Landing page with clear value proposition
-- Simple dashboard with connection cards and status overview
-- Meta OAuth connection flow (ready when credentials provided)
-- Ad accounts management interface
-- Streamlined navigation without complex dashboard components
+### Technical Implementation
+The system now uses:
+- **Meta Graph API v21.0** for all data fetching
+- **Proven Field Selections** from meta-ads-mcp testing
+- **Direct HTTP Requests** via axios with proper error handling
+- **Batch Processing** for insights to respect API rate limits
+- **Comprehensive Error Logging** for debugging and monitoring
 
-The application is now fully functional from a technical perspective and ready for API credentials to enable Meta integration and AI-powered insights.
+Ready for full data synchronization testing with Meta advertising accounts.

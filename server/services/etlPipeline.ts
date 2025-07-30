@@ -1,6 +1,7 @@
 import { storage } from "../storage";
 import { getValidAccessToken } from "./metaAuth";
 import { mastraAgent } from "./mastraAgent";
+import { metaGraphAPI } from "./metaGraphApi";
 import type { 
   InsertCampaign, 
   InsertAdSet, 
@@ -132,18 +133,9 @@ class ETLPipeline {
     console.log(`Syncing campaigns for ad account ${adAccountId}`);
     
     try {
-      // Get campaigns directly from Meta Graph API
-      const response = await fetch(
-        `https://graph.facebook.com/v21.0/${metaAdAccountId}/campaigns?fields=id,name,objective,status,buying_type,daily_budget,lifetime_budget,start_time,stop_time,created_time,updated_time&access_token=${accessToken}&limit=500`
-      );
-      
-      if (!response.ok) {
-        const error = await response.text();
-        throw new Error(`Failed to fetch campaigns: ${error}`);
-      }
-      
-      const data = await response.json();
-      const campaigns = data.data || [];
+      // Use Meta Graph API service based on meta-ads-mcp patterns
+      const response = await metaGraphAPI.getCampaigns(accessToken, metaAdAccountId, 500);
+      const campaigns = response.data || [];
       
       let processedCount = 0;
       
@@ -188,10 +180,9 @@ class ETLPipeline {
 
   private async syncAdSets(campaignId: string, accessToken: string): Promise<void> {
     try {
-      // Fetch ad sets using direct Meta Graph API
-      const response = await fetch(`https://graph.facebook.com/v21.0/${campaignId}/adsets?fields=id,name,status,bid_strategy,daily_budget,lifetime_budget,start_time,end_time,targeting,bid_amount,created_time,updated_time&access_token=${accessToken}`);
-      const data = await response.json();
-      const adSets = data.data || [];
+      // Use Meta Graph API service based on meta-ads-mcp patterns
+      const response = await metaGraphAPI.getAdSets(accessToken, campaignId, 100);
+      const adSets = response.data || [];
       
       for (const adSetData of adSets) {
         try {
@@ -227,10 +218,9 @@ class ETLPipeline {
 
   private async syncAds(adSetId: string, accessToken: string): Promise<void> {
     try {
-      // Fetch ads using direct Meta Graph API
-      const response = await fetch(`https://graph.facebook.com/v21.0/${adSetId}/ads?fields=id,name,status,creative,bid_info,targeting,created_time,updated_time&access_token=${accessToken}`);
-      const data = await response.json();
-      const ads = data.data || [];
+      // Use Meta Graph API service based on meta-ads-mcp patterns
+      const response = await metaGraphAPI.getAds(accessToken, adSetId, 100);
+      const ads = response.data || [];
       
       for (const adData of ads) {
         try {
@@ -261,7 +251,9 @@ class ETLPipeline {
     console.log(`Syncing creatives for ad account ${adAccountId}`);
     
     try {
-      const creatives = await mcpClient.getCreatives(accessToken, metaAdAccountId);
+      // Use Meta Graph API service based on meta-ads-mcp patterns
+      const response = await metaGraphAPI.getAdCreatives(accessToken, metaAdAccountId, 500);
+      const creatives = response.data || [];
       
       let processedCount = 0;
       
@@ -319,13 +311,25 @@ class ETLPipeline {
       let processedCount = 0;
 
       if (campaignIds.length > 0) {
-        const campaignInsights = await mcpClient.getCampaignInsights(
-          accessToken, 
-          metaAdAccountId, 
-          campaignIds, 
-          dateStart, 
-          dateEnd
-        );
+        // Get insights for all campaigns using Meta Graph API service
+        const campaignInsights = [];
+        for (const campaignId of campaignIds) {
+          try {
+            const response = await metaGraphAPI.getInsights(
+              accessToken,
+              campaignId,
+              'campaign',
+              { since: dateStart, until: dateEnd },
+              undefined,
+              100
+            );
+            if (response.data) {
+              campaignInsights.push(...response.data);
+            }
+          } catch (error) {
+            console.error(`Error fetching insights for campaign ${campaignId}:`, error);
+          }
+        }
 
         for (const insightData of campaignInsights) {
           try {
@@ -348,13 +352,25 @@ class ETLPipeline {
           const batch = adIds.slice(i, i + batchSize);
           
           try {
-            const adInsights = await mcpClient.getAdInsights(
-              accessToken, 
-              metaAdAccountId, 
-              batch, 
-              dateStart, 
-              dateEnd
-            );
+            // Get insights for ad batch using Meta Graph API service
+            const adInsights = [];
+            for (const adId of batch) {
+              try {
+                const response = await metaGraphAPI.getInsights(
+                  accessToken,
+                  adId,
+                  'ad',
+                  { since: dateStart, until: dateEnd },
+                  undefined,
+                  100
+                );
+                if (response.data) {
+                  adInsights.push(...response.data);
+                }
+              } catch (error) {
+                console.error(`Error fetching insights for ad ${adId}:`, error);
+              }
+            }
 
             for (const insightData of adInsights) {
               try {

@@ -1,0 +1,268 @@
+/**
+ * Meta Graph API service based on meta-ads-mcp proven patterns
+ * Implements the same field selections and request patterns used in the tested MCP implementation
+ */
+
+import axios, { AxiosInstance } from 'axios';
+
+// Constants from meta-ads-mcp
+const META_GRAPH_API_VERSION = "v21.0"; // Using v21.0 for consistency with our OAuth
+const META_GRAPH_API_BASE = `https://graph.facebook.com/${META_GRAPH_API_VERSION}`;
+const USER_AGENT = "meta-ads-copilot/1.0";
+
+interface GraphAPIError {
+  message: string;
+  code: number;
+  error_subcode?: number;
+  type?: string;
+}
+
+interface GraphAPIResponse<T> {
+  data?: T[];
+  error?: GraphAPIError;
+  paging?: {
+    cursors: {
+      before: string;
+      after: string;
+    };
+    next?: string;
+    previous?: string;
+  };
+}
+
+export class MetaGraphAPIError extends Error {
+  constructor(public errorData: GraphAPIError) {
+    super(errorData.message);
+    this.name = 'MetaGraphAPIError';
+  }
+}
+
+export class MetaGraphAPI {
+  private client: AxiosInstance;
+
+  constructor() {
+    this.client = axios.create({
+      baseURL: META_GRAPH_API_BASE,
+      timeout: 30000,
+      headers: {
+        'User-Agent': USER_AGENT,
+      },
+    });
+
+    // Response interceptor for error handling (based on meta-ads-mcp patterns)
+    this.client.interceptors.response.use(
+      (response) => response,
+      (error) => {
+        if (error.response?.data?.error) {
+          const graphError = error.response.data.error;
+          console.error('Meta Graph API Error:', graphError);
+          
+          // Auth error codes from meta-ads-mcp: 190, 102, 4
+          if ([190, 102, 4].includes(graphError.code)) {
+            console.warn(`Auth error detected (code: ${graphError.code}). Token may be invalid.`);
+          }
+          
+          throw new MetaGraphAPIError(graphError);
+        }
+        throw error;
+      }
+    );
+  }
+
+  /**
+   * Make API request with proper error handling
+   */
+  private async makeRequest<T>(
+    endpoint: string,
+    accessToken: string,
+    params: Record<string, any> = {},
+    method: 'GET' | 'POST' | 'DELETE' = 'GET'
+  ): Promise<GraphAPIResponse<T>> {
+    if (!accessToken) {
+      throw new Error('Access token is required');
+    }
+
+    const requestParams = {
+      ...params,
+      access_token: accessToken,
+    };
+
+    // Convert objects to JSON strings for API (from meta-ads-mcp patterns)
+    Object.keys(requestParams).forEach(key => {
+      const value = requestParams[key as keyof typeof requestParams];
+      if (typeof value === 'object' && value !== null) {
+        (requestParams as any)[key] = JSON.stringify(value);
+      }
+    });
+
+    console.log(`Meta API Request: ${method} ${endpoint}`);
+
+    try {
+      const response = await this.client.request({
+        method,
+        url: endpoint,
+        [method === 'GET' ? 'params' : 'data']: requestParams,
+      });
+
+      return response.data;
+    } catch (error) {
+      console.error(`Meta API request failed for ${endpoint}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Get campaigns - based on meta-ads-mcp get_campaigns function
+   */
+  async getCampaigns(
+    accessToken: string,
+    adAccountId: string,
+    limit: number = 100,
+    statusFilter?: string,
+    after?: string
+  ) {
+    const endpoint = `${adAccountId}/campaigns`;
+    const params: Record<string, any> = {
+      // Exact fields from meta-ads-mcp
+      fields: "id,name,objective,status,daily_budget,lifetime_budget,buying_type,start_time,stop_time,created_time,updated_time,bid_strategy",
+      limit,
+    };
+
+    if (statusFilter) {
+      // API expects an array, encode it as a JSON string (from meta-ads-mcp)
+      params.effective_status = JSON.stringify([statusFilter]);
+    }
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get ad sets - based on meta-ads-mcp get_adsets function
+   */
+  async getAdSets(
+    accessToken: string,
+    campaignId: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${campaignId}/adsets`;
+    const params: Record<string, any> = {
+      // Exact fields from meta-ads-mcp
+      fields: "id,name,campaign_id,status,daily_budget,lifetime_budget,targeting,bid_amount,bid_strategy,optimization_goal,billing_event,start_time,end_time,created_time,updated_time,frequency_control_specs{event,interval_days,max_frequency}",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get ads - based on meta-ads-mcp get_ads function
+   */
+  async getAds(
+    accessToken: string,
+    adSetId: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${adSetId}/ads`;
+    const params: Record<string, any> = {
+      // Exact fields from meta-ads-mcp
+      fields: "id,name,adset_id,campaign_id,status,creative,created_time,updated_time,bid_amount,conversion_domain,tracking_specs",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get ad creatives - based on meta-ads-mcp patterns
+   */
+  async getAdCreatives(
+    accessToken: string,
+    adAccountId: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${adAccountId}/adcreatives`;
+    const params: Record<string, any> = {
+      fields: "id,name,title,body,image_url,video_url,thumbnail_url,object_story_spec,call_to_action_type,url_tags,link_url,created_time,updated_time",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get insights - based on meta-ads-mcp get_insights function
+   */
+  async getInsights(
+    accessToken: string,
+    objectId: string,
+    level: 'ad' | 'adset' | 'campaign' | 'account' = 'ad',
+    timeRange: string | { since: string; until: string } = 'last_7d',
+    breakdown?: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${objectId}/insights`;
+    const params: Record<string, any> = {
+      // Exact fields from meta-ads-mcp
+      fields: "account_id,account_name,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,impressions,clicks,spend,cpc,cpm,ctr,reach,frequency,actions,conversions,unique_clicks,cost_per_action_type",
+      level,
+      limit,
+    };
+
+    // Handle time range based on type (from meta-ads-mcp patterns)
+    if (typeof timeRange === 'object' && timeRange.since && timeRange.until) {
+      params.time_range = JSON.stringify(timeRange);
+    } else {
+      params.date_preset = timeRange;
+    }
+
+    if (breakdown) {
+      params.breakdowns = breakdown;
+    }
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get ad accounts - for completeness
+   */
+  async getAdAccounts(
+    accessToken: string,
+    userId: string = 'me',
+    limit: number = 100
+  ) {
+    const endpoint = `${userId}/adaccounts`;
+    const params = {
+      fields: "id,name,account_id,currency,timezone_name,business",
+      limit,
+    };
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+}
+
+// Export singleton instance
+export const metaGraphAPI = new MetaGraphAPI();
