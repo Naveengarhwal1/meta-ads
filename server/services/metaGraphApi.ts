@@ -410,7 +410,7 @@ export class MetaGraphAPI {
     return this.makeRequest(endpoint, accessToken, params);
   }
 
-  // Get Custom Conversions for a pixel
+  // Get Custom Conversions for an ad account
   async getCustomConversions(
     accessToken: string,
     adAccountId: string,

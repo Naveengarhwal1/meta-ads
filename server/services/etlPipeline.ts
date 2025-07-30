@@ -368,12 +368,12 @@ class ETLPipeline {
 
       for (const campaign of campaigns) {
         try {
-          const enhancedInsightsResponse = await metaGraphAPI.getInsightsWithBreakdowns(
+          const enhancedInsightsResponse = await metaGraphAPI.getInsights(
             accessToken,
             campaign.id,
             'campaign',
             { since: dateStart, until: dateEnd },
-            breakdowns
+            'age,gender,country'  // Only use valid breakdown fields
           );
 
           if (enhancedInsightsResponse.data) {
@@ -399,9 +399,9 @@ class ETLPipeline {
                       cpm: data.cpm?.toString() || '0',
                       ctr: data.ctr?.toString() || '0',
                       conversions: data.conversions?.toString() || '0',
-                      publisherPlatform: data.publisher_platform,
-                      platformPosition: data.platform_position,
-                      impressionDevice: data.impression_device,
+                      publisherPlatform: null, // Not available in current API version
+                      platformPosition: null, // Not available in current API version  
+                      impressionDevice: null, // Not available in current API version
                     });
                     processedCount++;
                   }
@@ -933,7 +933,7 @@ class ETLPipeline {
     let processedCount = 0;
 
     try {
-      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, `act_${metaAdAccountId}`);
+      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, metaAdAccountId);
       
       if (conversionsResponse.data) {
         for (const conversionData of conversionsResponse.data) {
