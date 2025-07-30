@@ -961,13 +961,31 @@ export class DatabaseStorage implements IStorage {
     return businessAccount;
   }
 
+  // Get Meta Ad Account by ID (MISSING METHOD)
+  async getMetaAdAccountById(adAccountId: string): Promise<MetaAdAccount | undefined> {
+    const [account] = await db
+      .select()
+      .from(metaAdAccounts)
+      .where(eq(metaAdAccounts.id, adAccountId));
+    return account;
+  }
+
+  // Get Meta Business Account by ID (MISSING METHOD)
+  async getMetaBusinessAccountById(businessAccountId: string): Promise<MetaBusinessAccount | undefined> {
+    const [account] = await db
+      .select()
+      .from(metaBusinessAccounts)
+      .where(eq(metaBusinessAccounts.id, businessAccountId));
+    return account;
+  }
+
   // Account Settings operations
   async upsertAccountSettings(settings: InsertAccountSettings): Promise<AccountSettings> {
     const [upserted] = await db
       .insert(accountSettings)
       .values(settings)
       .onConflictDoUpdate({
-        target: [accountSettings.userId, accountSettings.adAccountId],
+        target: [accountSettings.adAccountId],
         set: {
           ...settings,
           updatedAt: new Date(),
@@ -977,14 +995,11 @@ export class DatabaseStorage implements IStorage {
     return upserted;
   }
 
-  async getAccountSettings(userId: string, adAccountId: string): Promise<AccountSettings | undefined> {
+  async getAccountSettings(adAccountId: string): Promise<AccountSettings | undefined> {
     const [settings] = await db
       .select()
       .from(accountSettings)
-      .where(and(
-        eq(accountSettings.userId, userId),
-        eq(accountSettings.adAccountId, adAccountId)
-      ));
+      .where(eq(accountSettings.adAccountId, adAccountId));
     return settings;
   }
 
@@ -1013,10 +1028,7 @@ export class DatabaseStorage implements IStorage {
     return await db
       .select()
       .from(customMetrics)
-      .where(and(
-        eq(customMetrics.adAccountId, adAccountId),
-        eq(customMetrics.isActive, true)
-      ))
+      .where(eq(customMetrics.adAccountId, adAccountId))
       .orderBy(desc(customMetrics.createdAt));
   }
 

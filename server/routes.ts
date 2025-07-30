@@ -315,9 +315,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get('/api/account-settings/:adAccountId', isAuthenticated, async (req: any, res) => {
     try {
       const { adAccountId } = req.params;
-      const userId = req.user.claims.sub;
       
-      const settings = await storage.getAccountSettings(userId, adAccountId);
+      const settings = await storage.getAccountSettings(adAccountId);
       if (!settings) {
         // Return default settings if none exist
         return res.json({
@@ -339,13 +338,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/account-settings', isAuthenticated, async (req: any, res) => {
     try {
-      const userId = req.user.claims.sub;
       const settingsData = req.body;
       
-      const settings = await storage.upsertAccountSettings({
-        userId,
-        ...settingsData
-      });
+      const settings = await storage.upsertAccountSettings(settingsData);
       
       res.json(settings);
     } catch (error) {
