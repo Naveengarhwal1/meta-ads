@@ -27,6 +27,9 @@ export async function getMetaAuthUrl(userId: string): Promise<string> {
     throw new Error("Meta App ID not configured");
   }
 
+  console.log("DEBUG: META_REDIRECT_URI =", META_REDIRECT_URI);
+  console.log("DEBUG: REPLIT_DOMAINS =", process.env.REPLIT_DOMAINS);
+
   const state = crypto.randomBytes(32).toString('hex');
   const nonce = crypto.randomBytes(16).toString('hex');
   
@@ -54,7 +57,10 @@ export async function getMetaAuthUrl(userId: string): Promise<string> {
     auth_type: 'rerequest'
   });
 
-  return `https://www.facebook.com/v21.0/dialog/oauth?${params.toString()}`;
+  const authUrl = `https://www.facebook.com/v21.0/dialog/oauth?${params.toString()}`;
+  console.log("DEBUG: Generated OAuth URL =", authUrl);
+  
+  return authUrl;
 }
 
 export async function handleMetaCallback(code: string, state: string): Promise<{
