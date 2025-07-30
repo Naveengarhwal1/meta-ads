@@ -732,12 +732,12 @@ export default function AccountSetup() {
               </Button>
               <Button 
                 type="submit" 
-                disabled={!selectedAdAccountId || settingsMutation.isPending}
+                disabled={!selectedAdAccountId || saveSettingsMutation.isPending}
                 className="flex items-center space-x-2"
               >
                 <Save className="h-4 w-4" />
                 <span>
-                  {settingsMutation.isPending ? 'Saving...' : 'Save Settings'}
+                  {saveSettingsMutation.isPending ? 'Saving...' : 'Save Settings'}
                 </span>
               </Button>
             </div>
