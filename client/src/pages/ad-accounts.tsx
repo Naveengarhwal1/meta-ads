@@ -17,7 +17,8 @@ import {
   Users,
   Calendar,
   ExternalLink,
-  AlertCircle
+  AlertCircle,
+  Settings
 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
@@ -258,7 +259,7 @@ export default function AdAccounts() {
                         </div>
                       )}
 
-                      {/* Sync Actions */}
+                      {/* Account Actions */}
                       <div className="space-y-2">
                         <Button
                           onClick={() => handleSync(account.id, 'full_sync')}
@@ -278,6 +279,13 @@ export default function AdAccounts() {
                             </>
                           )}
                         </Button>
+                        
+                        <Link href={`/account-setup?adAccountId=${account.id}`}>
+                          <Button variant="outline" size="sm" className="w-full">
+                            <Settings className="w-4 h-4 mr-2" />
+                            Account Setup
+                          </Button>
+                        </Link>
                         
                         {!isSyncing && (
                           <div className="flex space-x-2">

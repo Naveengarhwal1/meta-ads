@@ -591,6 +591,67 @@ export const insertSyncJobSchema = createInsertSchema(syncJobs).omit({
   createdAt: true,
 });
 
+// Account setup and AI customization tables
+export const accountSettings = pgTable("account_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  
+  // Company and business information
+  companyName: varchar("company_name"),
+  industry: varchar("industry"),
+  companySize: varchar("company_size"), // 'startup', 'small', 'medium', 'enterprise'
+  businessGoals: text("business_goals"),
+  brandGuidelines: text("brand_guidelines"),
+  targetCustomers: text("target_customers"),
+  competitiveAdvantages: text("competitive_advantages"),
+  
+  // AI customization settings
+  aiTone: varchar("ai_tone").default('professional'), // 'professional', 'casual', 'technical', 'creative'
+  responseLength: varchar("response_length").default('balanced'), // 'concise', 'balanced', 'detailed'
+  includeRecommendations: boolean("include_recommendations").default(true),
+  focusAreas: jsonb("focus_areas").default('[]'), // Array of focus areas like 'creative', 'audience', 'budget'
+  
+  // Default metrics preferences
+  defaultMetrics: jsonb("default_metrics").default('["impressions", "clicks", "ctr", "spend", "conversions"]'),
+  dashboardLayout: varchar("dashboard_layout").default('grid'), // 'grid', 'list', 'cards'
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_account_settings_user").on(table.userId),
+  index("idx_account_settings_ad_account").on(table.adAccountId),
+  unique("unique_user_ad_account_settings").on(table.userId, table.adAccountId),
+]);
+
+export const customMetrics = pgTable("custom_metrics", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  
+  // Metric definition
+  name: varchar("name").notNull(),
+  description: text("description"),
+  numerator: varchar("numerator").notNull(), // Field name for numerator
+  denominator: varchar("denominator"), // Field name for denominator (optional for simple metrics)
+  formula: text("formula"), // Custom formula if more complex than simple division
+  
+  // Display settings
+  displayFormat: varchar("display_format").default('number'), // 'number', 'percentage', 'currency'
+  decimalPlaces: integer("decimal_places").default(2),
+  isActive: boolean("is_active").default(true),
+  
+  // Categorization
+  category: varchar("category").default('custom'), // 'performance', 'efficiency', 'roi', 'custom'
+  
+  createdAt: timestamp("created_at").defaultNow(),
+  updatedAt: timestamp("updated_at").defaultNow(),
+}, (table) => [
+  index("idx_custom_metrics_user").on(table.userId),
+  index("idx_custom_metrics_ad_account").on(table.adAccountId),
+  index("idx_custom_metrics_active").on(table.isActive),
+]);
+
 // Types
 export type UpsertUser = typeof users.$inferInsert;
 export type User = typeof users.$inferSelect;
@@ -769,3 +830,22 @@ export type PixelStats = typeof pixelStats.$inferSelect;
 export type InsertPixelStats = typeof pixelStats.$inferInsert;
 export type CustomConversion = typeof customConversions.$inferSelect;
 export type InsertCustomConversion = typeof customConversions.$inferInsert;
+
+// Insert schemas for new tables
+export const insertAccountSettingsSchema = createInsertSchema(accountSettings).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export const insertCustomMetricSchema = createInsertSchema(customMetrics).omit({
+  id: true,  
+  createdAt: true,
+  updatedAt: true,
+});
+
+// Account Settings & Custom Metrics types
+export type AccountSettings = typeof accountSettings.$inferSelect;
+export type InsertAccountSettings = z.infer<typeof insertAccountSettingsSchema>;
+export type CustomMetric = typeof customMetrics.$inferSelect;
+export type InsertCustomMetric = z.infer<typeof insertCustomMetricSchema>;

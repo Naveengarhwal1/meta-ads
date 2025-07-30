@@ -56,6 +56,12 @@ import {
   type InsertPixelStats,
   type CustomConversion,
   type InsertCustomConversion,
+  type AccountSettings,
+  type InsertAccountSettings,
+  type CustomMetric,
+  type InsertCustomMetric,
+  accountSettings,
+  customMetrics,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, inArray, sql } from "drizzle-orm";
@@ -158,6 +164,18 @@ export interface IStorage {
   
   // Business account helper methods
   getBusinessAccountByAdAccount(adAccountId: string): Promise<MetaBusinessAccount | undefined>;
+
+  // Account Settings operations
+  upsertAccountSettings(settings: InsertAccountSettings): Promise<AccountSettings>;
+  getAccountSettings(userId: string, adAccountId: string): Promise<AccountSettings | undefined>;
+  updateAccountSettings(id: string, updates: Partial<InsertAccountSettings>): Promise<AccountSettings | undefined>;
+
+  // Custom Metrics operations
+  createCustomMetric(metric: InsertCustomMetric): Promise<CustomMetric>;
+  getCustomMetricsByAdAccount(adAccountId: string): Promise<CustomMetric[]>;
+  getCustomMetric(id: string): Promise<CustomMetric | undefined>;
+  updateCustomMetric(id: string, updates: Partial<InsertCustomMetric>): Promise<CustomMetric | undefined>;
+  deleteCustomMetric(id: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -941,6 +959,95 @@ export class DatabaseStorage implements IStorage {
       .where(eq(metaBusinessAccounts.id, adAccount.businessAccountId));
     
     return businessAccount;
+  }
+
+  // Account Settings operations
+  async upsertAccountSettings(settings: InsertAccountSettings): Promise<AccountSettings> {
+    const [upserted] = await db
+      .insert(accountSettings)
+      .values(settings)
+      .onConflictDoUpdate({
+        target: [accountSettings.userId, accountSettings.adAccountId],
+        set: {
+          ...settings,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return upserted;
+  }
+
+  async getAccountSettings(userId: string, adAccountId: string): Promise<AccountSettings | undefined> {
+    const [settings] = await db
+      .select()
+      .from(accountSettings)
+      .where(and(
+        eq(accountSettings.userId, userId),
+        eq(accountSettings.adAccountId, adAccountId)
+      ));
+    return settings;
+  }
+
+  async updateAccountSettings(id: string, updates: Partial<InsertAccountSettings>): Promise<AccountSettings | undefined> {
+    const [updated] = await db
+      .update(accountSettings)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(accountSettings.id, id))
+      .returning();
+    return updated;
+  }
+
+  // Custom Metrics operations
+  async createCustomMetric(metric: InsertCustomMetric): Promise<CustomMetric> {
+    const [created] = await db
+      .insert(customMetrics)
+      .values(metric)
+      .returning();
+    return created;
+  }
+
+  async getCustomMetricsByAdAccount(adAccountId: string): Promise<CustomMetric[]> {
+    return await db
+      .select()
+      .from(customMetrics)
+      .where(and(
+        eq(customMetrics.adAccountId, adAccountId),
+        eq(customMetrics.isActive, true)
+      ))
+      .orderBy(desc(customMetrics.createdAt));
+  }
+
+  async getCustomMetric(id: string): Promise<CustomMetric | undefined> {
+    const [metric] = await db
+      .select()
+      .from(customMetrics)
+      .where(eq(customMetrics.id, id));
+    return metric;
+  }
+
+  async updateCustomMetric(id: string, updates: Partial<InsertCustomMetric>): Promise<CustomMetric | undefined> {
+    const [updated] = await db
+      .update(customMetrics)
+      .set({
+        ...updates,
+        updatedAt: new Date(),
+      })
+      .where(eq(customMetrics.id, id))
+      .returning();
+    return updated;
+  }
+
+  async deleteCustomMetric(id: string): Promise<void> {
+    await db
+      .update(customMetrics)
+      .set({
+        isActive: false,
+        updatedAt: new Date(),
+      })
+      .where(eq(customMetrics.id, id));
   }
 }
 

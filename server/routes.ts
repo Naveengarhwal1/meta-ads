@@ -311,6 +311,106 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Account Settings routes
+  app.get('/api/account-settings/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+      
+      const settings = await storage.getAccountSettings(userId, adAccountId);
+      if (!settings) {
+        // Return default settings if none exist
+        return res.json({
+          defaultMetrics: ["impressions", "clicks", "ctr", "spend", "conversions"],
+          aiTone: "professional",
+          responseLength: "balanced",
+          includeRecommendations: true,
+          focusAreas: [],
+          dashboardLayout: "grid"
+        });
+      }
+      
+      res.json(settings);
+    } catch (error) {
+      console.error("Error fetching account settings:", error);
+      res.status(500).json({ message: "Failed to fetch account settings" });
+    }
+  });
+
+  app.post('/api/account-settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const settingsData = req.body;
+      
+      const settings = await storage.upsertAccountSettings({
+        userId,
+        ...settingsData
+      });
+      
+      res.json(settings);
+    } catch (error) {
+      console.error("Error saving account settings:", error);
+      res.status(500).json({ message: "Failed to save account settings" });
+    }
+  });
+
+  // Custom Metrics routes
+  app.get('/api/custom-metrics/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const metrics = await storage.getCustomMetricsByAdAccount(adAccountId);
+      res.json(metrics);
+    } catch (error) {
+      console.error("Error fetching custom metrics:", error);
+      res.status(500).json({ message: "Failed to fetch custom metrics" });
+    }
+  });
+
+  app.post('/api/custom-metrics', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const metricData = req.body;
+      
+      const metric = await storage.createCustomMetric({
+        userId,
+        ...metricData
+      });
+      
+      res.json(metric);
+    } catch (error) {
+      console.error("Error creating custom metric:", error);
+      res.status(500).json({ message: "Failed to create custom metric" });
+    }
+  });
+
+  app.put('/api/custom-metrics/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      const updates = req.body;
+      
+      const metric = await storage.updateCustomMetric(id, updates);
+      if (!metric) {
+        return res.status(404).json({ message: "Custom metric not found" });
+      }
+      
+      res.json(metric);
+    } catch (error) {
+      console.error("Error updating custom metric:", error);
+      res.status(500).json({ message: "Failed to update custom metric" });
+    }
+  });
+
+  app.delete('/api/custom-metrics/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteCustomMetric(id);
+      res.json({ message: "Custom metric deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting custom metric:", error);
+      res.status(500).json({ message: "Failed to delete custom metric" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
