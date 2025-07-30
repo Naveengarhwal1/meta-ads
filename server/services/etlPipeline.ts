@@ -166,59 +166,79 @@ class ETLPipeline {
 
     try {
       // Sync Custom Audiences  
-      const customAudiencesResponse = await metaGraphAPI.getCustomAudiences(accessToken, metaAdAccountId);
+      console.log(`Syncing custom audiences for ad account ${adAccountId} (Meta ID: ${metaAdAccountId})`);
       
-      if (customAudiencesResponse.data) {
-        for (const audienceData of customAudiencesResponse.data) {
-          try {
-            const data = audienceData as any; // Type cast for Meta API response
-            await storage.upsertCustomAudience({
-              id: data.id,
-              adAccountId,
-              name: data.name,
-              description: data.description,
-              approximateCount: null, // Field not available in current API version
-              audienceType: data.audience_type,
-              dataSource: data.data_source,
-              deliveryStatus: data.delivery_status,
-              operationStatus: data.operation_status,
-              permissionForActions: data.permission_for_actions,
-              pixelId: data.pixel_id,
-              retentionDays: data.retention_days,
-              rule: data.rule,
-              subtype: data.subtype,
-              metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
-              metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
-            });
-            processedCount++;
-          } catch (error) {
-            console.error(`Error storing custom audience ${(audienceData as any).id}:`, error);
+      try {
+        const customAudiencesResponse = await metaGraphAPI.getCustomAudiences(accessToken, metaAdAccountId);
+        
+        if (customAudiencesResponse.data && customAudiencesResponse.data.length > 0) {
+          console.log(`Found ${customAudiencesResponse.data.length} custom audiences`);
+          for (const audienceData of customAudiencesResponse.data) {
+            try {
+              const data = audienceData as any; // Type cast for Meta API response
+              await storage.upsertCustomAudience({
+                id: data.id,
+                adAccountId,
+                name: data.name,
+                description: data.description,
+                approximateCount: null, // Field not available in current API version
+                audienceType: data.audience_type,
+                dataSource: data.data_source,
+                deliveryStatus: data.delivery_status,
+                operationStatus: data.operation_status,
+                permissionForActions: data.permission_for_actions,
+                pixelId: data.pixel_id,
+                retentionDays: data.retention_days,
+                rule: data.rule,
+                subtype: data.subtype,
+                metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
+                metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
+              });
+              processedCount++;
+            } catch (error) {
+              console.error(`Error storing custom audience ${(audienceData as any).id}:`, error);
+            }
           }
+        } else {
+          console.log(`No custom audiences found for ad account ${adAccountId}`);
         }
+      } catch (error) {
+        console.error(`Error fetching custom audiences for ad account ${adAccountId}:`, error);
+        // Continue with saved audiences even if custom audiences fail
       }
 
       // Sync Saved Audiences
-      const savedAudiencesResponse = await metaGraphAPI.getSavedAudiences(accessToken, metaAdAccountId);
+      console.log(`Syncing saved audiences for ad account ${adAccountId} (Meta ID: ${metaAdAccountId})`);
       
-      if (savedAudiencesResponse.data) {
-        for (const audienceData of savedAudiencesResponse.data) {
-          try {
-            const data = audienceData as any; // Type cast for Meta API response
-            await storage.upsertSavedAudience({
-              id: data.id,
-              adAccountId,
-              name: data.name,
-              targeting: data.targeting,
-              approximateCount: data.approximate_count,
-              permissionForActions: data.permission_for_actions,
-              metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
-              metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
-            });
-            processedCount++;
-          } catch (error) {
-            console.error(`Error storing saved audience ${(audienceData as any).id}:`, error);
+      try {
+        const savedAudiencesResponse = await metaGraphAPI.getSavedAudiences(accessToken, metaAdAccountId);
+        
+        if (savedAudiencesResponse.data && savedAudiencesResponse.data.length > 0) {
+          console.log(`Found ${savedAudiencesResponse.data.length} saved audiences`);
+          for (const audienceData of savedAudiencesResponse.data) {
+            try {
+              const data = audienceData as any; // Type cast for Meta API response
+              await storage.upsertSavedAudience({
+                id: data.id,
+                adAccountId,
+                name: data.name,
+                targeting: data.targeting,
+                approximateCount: data.approximate_count,
+                permissionForActions: data.permission_for_actions,
+                metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
+                metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
+              });
+              processedCount++;
+            } catch (error) {
+              console.error(`Error storing saved audience ${(audienceData as any).id}:`, error);
+            }
           }
+        } else {
+          console.log(`No saved audiences found for ad account ${adAccountId}`);
         }
+      } catch (error) {
+        console.error(`Error fetching saved audiences for ad account ${adAccountId}:`, error);
+        // Continue even if saved audiences fail
       }
 
       console.log(`Synced ${processedCount} audiences for ad account ${adAccountId}`);
