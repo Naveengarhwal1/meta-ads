@@ -398,6 +398,9 @@ export const metaAdAccountsRelations = relations(metaAdAccounts, ({ one, many })
   customAudiences: many(customAudiences),
   savedAudiences: many(savedAudiences),
   leadForms: many(leadForms),
+  pixelEvents: many(pixelEvents),
+  pixelStats: many(pixelStats),
+  customConversions: many(customConversions),
   syncJobs: many(syncJobs),
 }));
 
@@ -619,3 +622,146 @@ export type BusinessAsset = typeof businessAssets.$inferSelect;
 export type InsertBusinessAsset = typeof businessAssets.$inferInsert;
 export type InsightBreakdown = typeof insightBreakdowns.$inferSelect;
 export type InsertInsightBreakdown = typeof insightBreakdowns.$inferInsert;
+
+// Pixel Events - Comprehensive Facebook/Meta Pixel event tracking
+export const pixelEvents = pgTable("pixel_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  pixelId: varchar("pixel_id").notNull(),
+  adAccountId: varchar("ad_account_id").references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  eventName: varchar("event_name").notNull(), // PageView, ViewContent, AddToCart, Purchase, Lead, etc.
+  eventId: varchar("event_id"), // Unique event identifier for deduplication
+  eventTime: timestamp("event_time").notNull(),
+  actionSource: varchar("action_source").notNull(), // website, app, email, chat, etc.
+  eventSourceUrl: varchar("event_source_url"),
+  userAgent: text("user_agent"),
+  ipAddress: varchar("ip_address"),
+  
+  // User Data for enhanced matching
+  hashedEmail: varchar("hashed_email"),
+  hashedPhone: varchar("hashed_phone"),
+  hashedFirstName: varchar("hashed_first_name"),
+  hashedLastName: varchar("hashed_last_name"),
+  fbc: varchar("fbc"), // Facebook click ID
+  fbp: varchar("fbp"), // Facebook browser ID
+  externalId: varchar("external_id"),
+  
+  // Custom Data - E-commerce specific
+  value: decimal("value", { precision: 12, scale: 2 }),
+  currency: varchar("currency", { length: 3 }),
+  contentName: varchar("content_name"),
+  contentCategory: varchar("content_category"),
+  contentIds: jsonb("content_ids"), // Array of product IDs
+  contentType: varchar("content_type"),
+  numItems: integer("num_items"),
+  
+  // Attribution Windows
+  attribution1dClick: integer("attribution_1d_click").default(0),
+  attribution7dClick: integer("attribution_7d_click").default(0),
+  attribution28dClick: integer("attribution_28d_click").default(0),
+  attribution1dView: integer("attribution_1d_view").default(0),
+  attribution7dView: integer("attribution_7d_view").default(0),
+  attribution28dView: integer("attribution_28d_view").default(0),
+  
+  // Event Match Quality
+  matchQualityScore: decimal("match_quality_score", { precision: 5, scale: 4 }), // 0.0 to 1.0
+  deduplicationStatus: varchar("deduplication_status"), // unique, duplicate, processed
+  
+  // Additional metadata
+  customData: jsonb("custom_data"),
+  testEventCode: varchar("test_event_code"), // For testing purposes
+  metadata: jsonb("metadata"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_pixel_events_pixel").on(table.pixelId),
+  index("idx_pixel_events_account").on(table.adAccountId),
+  index("idx_pixel_events_name").on(table.eventName),
+  index("idx_pixel_events_time").on(table.eventTime),
+  index("idx_pixel_events_event_id").on(table.eventId),
+  // Composite indexes for common queries
+  index("idx_pixel_events_pixel_time").on(table.pixelId, table.eventTime),
+  index("idx_pixel_events_pixel_name").on(table.pixelId, table.eventName),
+]);
+
+// Pixel Stats - Aggregated pixel performance data  
+export const pixelStats = pgTable("pixel_stats", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  pixelId: varchar("pixel_id").notNull(),
+  adAccountId: varchar("ad_account_id").references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  dateStart: timestamp("date_start").notNull(),
+  dateEnd: timestamp("date_end").notNull(),
+  
+  // Event totals by type
+  totalEvents: bigint("total_events", { mode: 'number' }).default(0),
+  pageViews: bigint("page_views", { mode: 'number' }).default(0),
+  viewContent: bigint("view_content", { mode: 'number' }).default(0),
+  addToCart: bigint("add_to_cart", { mode: 'number' }).default(0),
+  purchases: bigint("purchases", { mode: 'number' }).default(0),
+  leads: bigint("leads", { mode: 'number' }).default(0),
+  completeRegistrations: bigint("complete_registrations", { mode: 'number' }).default(0),
+  initiateCheckout: bigint("initiate_checkout", { mode: 'number' }).default(0),
+  addToWishlist: bigint("add_to_wishlist", { mode: 'number' }).default(0),  
+  searches: bigint("searches", { mode: 'number' }).default(0),
+  customEvents: bigint("custom_events", { mode: 'number' }).default(0),
+  
+  // Conversion metrics
+  totalConversionValue: decimal("total_conversion_value", { precision: 12, scale: 2 }).default('0'),
+  averageOrderValue: decimal("average_order_value", { precision: 10, scale: 2 }),
+  conversionRate: decimal("conversion_rate", { precision: 6, scale: 4 }),
+  
+  // Event Match Quality metrics
+  averageMatchQuality: decimal("average_match_quality", { precision: 5, scale: 4 }),
+  highQualityEvents: bigint("high_quality_events", { mode: 'number' }).default(0),
+  lowQualityEvents: bigint("low_quality_events", { mode: 'number' }).default(0),
+  
+  // Deduplication stats
+  duplicateEvents: bigint("duplicate_events", { mode: 'number' }).default(0),
+  deduplicationRate: decimal("deduplication_rate", { precision: 5, scale: 4 }),
+  
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_pixel_stats_pixel").on(table.pixelId),
+  index("idx_pixel_stats_account").on(table.adAccountId),
+  index("idx_pixel_stats_date_start").on(table.dateStart),
+  // Composite indexes
+  index("idx_pixel_stats_pixel_date").on(table.pixelId, table.dateStart),
+]);
+
+// Custom Conversions - Meta's custom conversion rules
+export const customConversions = pgTable("custom_conversions", {
+  id: varchar("id").primaryKey(),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  pixelId: varchar("pixel_id").notNull(),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  
+  // Conversion Rules
+  eventType: varchar("event_type").notNull(), // STANDARD_EVENT, CUSTOM_EVENT, URL
+  rule: jsonb("rule").notNull(), // Conversion rule configuration
+  
+  // Attribution Settings
+  defaultConversionValue: decimal("default_conversion_value", { precision: 12, scale: 2 }),
+  conversionValueCurrency: varchar("conversion_value_currency", { length: 3 }),
+  
+  // Performance Data
+  totalConversions: bigint("total_conversions", { mode: 'number' }).default(0),
+  totalConversionValue: decimal("total_conversion_value", { precision: 12, scale: 2 }).default('0'),
+  
+  // Status and metadata
+  isActive: boolean("is_active").default(true),
+  creationTime: timestamp("creation_time"),
+  metaUpdatedTime: timestamp("meta_updated_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_custom_conversions_account").on(table.adAccountId),
+  index("idx_custom_conversions_pixel").on(table.pixelId),
+  index("idx_custom_conversions_type").on(table.eventType),
+  index("idx_custom_conversions_active").on(table.isActive),
+]);
+
+// New types for pixel tracking
+export type PixelEvent = typeof pixelEvents.$inferSelect;
+export type InsertPixelEvent = typeof pixelEvents.$inferInsert;
+export type PixelStats = typeof pixelStats.$inferSelect;
+export type InsertPixelStats = typeof pixelStats.$inferInsert;
+export type CustomConversion = typeof customConversions.$inferSelect;
+export type InsertCustomConversion = typeof customConversions.$inferInsert;

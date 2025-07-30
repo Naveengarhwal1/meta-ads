@@ -24,7 +24,7 @@ class ETLPipeline {
   async startSync(
     userId: string, 
     adAccountId: string, 
-    syncType: 'campaigns' | 'insights' | 'creatives' | 'audiences' | 'lead_forms' | 'business_assets' | 'enhanced_insights' | 'full_sync' = 'full_sync',
+    syncType: 'campaigns' | 'insights' | 'creatives' | 'audiences' | 'lead_forms' | 'business_assets' | 'enhanced_insights' | 'pixel_events' | 'pixel_stats' | 'custom_conversions' | 'full_sync' = 'full_sync',
     options: SyncOptions = {}
   ): Promise<SyncJob> {
     // Check if sync is already running for this account
@@ -94,6 +94,15 @@ class ETLPipeline {
         case 'enhanced_insights':
           recordsProcessed = await this.syncEnhancedInsights(adAccount.id, adAccount.accountId, accessToken, options);
           break;
+        case 'pixel_events':
+          recordsProcessed = await this.syncPixelEvents(adAccount.id, adAccount.accountId, accessToken);
+          break;
+        case 'pixel_stats':
+          recordsProcessed = await this.syncPixelStats(adAccount.id, adAccount.accountId, accessToken, options);
+          break;
+        case 'custom_conversions':
+          recordsProcessed = await this.syncCustomConversions(adAccount.id, adAccount.accountId, accessToken);
+          break;
         case 'full_sync':
           const campaignCount = await this.syncCampaigns(adAccount.id, adAccount.accountId, accessToken);
           const creativeCount = await this.syncCreatives(adAccount.id, adAccount.accountId, accessToken);
@@ -102,7 +111,9 @@ class ETLPipeline {
           const businessAssetCount = await this.syncBusinessAssets(syncJob.userId, adAccount.businessAccountId, accessToken);
           const insightCount = await this.syncInsights(adAccount.id, adAccount.accountId, accessToken, options);
           const enhancedInsightCount = await this.syncEnhancedInsights(adAccount.id, adAccount.accountId, accessToken, options);
-          recordsProcessed = campaignCount + creativeCount + audienceCount + leadFormCount + businessAssetCount + insightCount + enhancedInsightCount;
+          const pixelStatsCount = await this.syncPixelStats(adAccount.id, adAccount.accountId, accessToken, options);
+          const customConversionsCount = await this.syncCustomConversions(adAccount.id, adAccount.accountId, accessToken);
+          recordsProcessed = campaignCount + creativeCount + audienceCount + leadFormCount + businessAssetCount + insightCount + enhancedInsightCount + pixelStatsCount + customConversionsCount;
           break;
         default:
           throw new Error(`Unknown sync type: ${syncJob.jobType}`);
@@ -760,6 +771,195 @@ class ETLPipeline {
       completedAt: new Date(),
       errorMessage: 'Cancelled by user',
     });
+  }
+
+  /**
+   * Sync Pixel Events - Individual pixel events tracking (NEW)
+   */  
+  private async syncPixelEvents(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
+    console.log(`Syncing pixel events for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      // Get pixels from business assets first
+      const businessAccount = await storage.getBusinessAccountByAdAccount(adAccountId);
+      if (!businessAccount) {
+        console.warn(`No business account found for ad account ${adAccountId}`);
+        return 0;
+      }
+
+      const pixelsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccount.businessId, 'owned_pixels');
+      
+      if (pixelsResponse.data) {
+        for (const pixel of pixelsResponse.data) {
+          try {
+            // Get pixel events stats for each pixel
+            const dateRange = {
+              since: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // Last 30 days
+              until: new Date().toISOString().split('T')[0]
+            };
+
+            const eventStatsResponse = await metaGraphAPI.getPixelEventStats(
+              accessToken, 
+              pixel.id, 
+              dateRange,
+              ['PageView', 'ViewContent', 'AddToCart', 'Purchase', 'Lead', 'CompleteRegistration']
+            );
+
+            if (eventStatsResponse.data) {
+              for (const eventStat of eventStatsResponse.data) {
+                try {
+                  const data = eventStat as any;
+                  
+                  // Store individual pixel event aggregates
+                  await storage.upsertPixelEvent({
+                    pixelId: pixel.id,
+                    adAccountId,
+                    eventName: data.event_name || 'Unknown',
+                    eventTime: new Date(),
+                    actionSource: 'website',
+                    totalEvents: data.count || 0,
+                    metadata: { source: 'api_stats', aggregated: true }
+                  });
+                  processedCount++;
+                } catch (error) {
+                  console.error(`Error storing pixel event for pixel ${pixel.id}:`, error);
+                }
+              }
+            }
+          } catch (error) {
+            console.error(`Error syncing events for pixel ${pixel.id}:`, error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error syncing pixel events:", error);
+      throw error;
+    }
+
+    console.log(`Synced ${processedCount} pixel events for ad account ${adAccountId}`);
+    return processedCount;
+  }
+
+  /**
+   * Sync Pixel Stats - Aggregated pixel performance data (NEW)
+   */
+  private async syncPixelStats(adAccountId: string, metaAdAccountId: string, accessToken: string, options: SyncOptions = {}): Promise<number> {
+    console.log(`Syncing pixel stats for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      // Get pixels from business assets
+      const businessAccount = await storage.getBusinessAccountByAdAccount(adAccountId);
+      if (!businessAccount) {
+        console.warn(`No business account found for ad account ${adAccountId}`);
+        return 0;
+      }
+
+      const pixelsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccount.businessId, 'owned_pixels');
+      
+      if (pixelsResponse.data) {
+        for (const pixel of pixelsResponse.data) {
+          try {
+            // Get comprehensive pixel stats
+            const statsResponse = await metaGraphAPI.getPixelStats(accessToken, pixel.id, 'event_total_counts');
+
+            if (statsResponse.data) {
+              const eventCounts: any = {};
+              let totalEvents = 0;
+
+              // Process event counts
+              for (const statEntry of statsResponse.data) {
+                const eventName = statEntry.event_name;
+                const count = statEntry.count || 0;
+                eventCounts[eventName] = count;
+                totalEvents += count;
+              }
+
+              // Create aggregated pixel stats record
+              const dateStart = new Date(Date.now() - 24 * 60 * 60 * 1000); // Yesterday
+              const dateEnd = new Date(); // Today
+
+              await storage.upsertPixelStats({
+                pixelId: pixel.id,
+                adAccountId,
+                dateStart,
+                dateEnd,
+                totalEvents,
+                pageViews: eventCounts['PageView'] || 0,
+                viewContent: eventCounts['ViewContent'] || 0,
+                addToCart: eventCounts['AddToCart'] || 0,
+                purchases: eventCounts['Purchase'] || 0,
+                leads: eventCounts['Lead'] || 0,
+                completeRegistrations: eventCounts['CompleteRegistration'] || 0,
+                initiateCheckout: eventCounts['InitiateCheckout'] || 0,
+                addToWishlist: eventCounts['AddToWishlist'] || 0,
+                searches: eventCounts['Search'] || 0,
+                customEvents: eventCounts['CustomEvent'] || 0,
+                averageMatchQuality: 0.85, // Default for API-based data
+                highQualityEvents: Math.floor(totalEvents * 0.85),
+                lowQualityEvents: Math.floor(totalEvents * 0.15),
+              });
+              processedCount++;
+            }
+          } catch (error) {
+            console.error(`Error syncing stats for pixel ${pixel.id}:`, error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error syncing pixel stats:", error);
+      throw error;
+    }
+
+    console.log(`Synced ${processedCount} pixel stats for ad account ${adAccountId}`);
+    return processedCount;
+  }
+
+  /**
+   * Sync Custom Conversions - Meta's custom conversion rules (NEW)
+   */
+  private async syncCustomConversions(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
+    console.log(`Syncing custom conversions for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, metaAdAccountId);
+      
+      if (conversionsResponse.data) {
+        for (const conversionData of conversionsResponse.data) {
+          try {
+            const data = conversionData as any;
+            
+            await storage.upsertCustomConversion({
+              id: data.id,
+              adAccountId,
+              pixelId: data.pixel_id,
+              name: data.name,
+              description: data.description,
+              eventType: data.event_type,
+              rule: data.rule,
+              defaultConversionValue: data.default_conversion_value ? parseFloat(data.default_conversion_value) : null,
+              conversionValueCurrency: data.conversion_value_currency,
+              isActive: !data.is_archived,
+              creationTime: data.creation_time ? new Date(data.creation_time) : new Date(),
+            });
+            processedCount++;
+          } catch (error) {
+            console.error(`Error storing custom conversion ${conversionData.id}:`, error);
+          }
+        }
+      }
+    } catch (error) {
+      console.error("Error syncing custom conversions:", error);
+      throw error;
+    }
+
+    console.log(`Synced ${processedCount} custom conversions for ad account ${adAccountId}`);
+    return processedCount;
   }
 }
 

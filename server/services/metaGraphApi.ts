@@ -397,6 +397,79 @@ export class MetaGraphAPI {
     const params = { fields, limit };
     return this.makeRequest(endpoint, accessToken, params);
   }
+
+  // Pixel Events API - Get pixel statistics and events
+  async getPixelStats(
+    accessToken: string,
+    pixelId: string,
+    aggregation: 'event_total_counts' | 'device_type_breakdown' | 'host_breakdown' = 'event_total_counts',
+    limit: number = 100
+  ) {
+    const endpoint = `${pixelId}/stats`;
+    const params = { aggregation, limit };
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  // Get Custom Conversions for a pixel
+  async getCustomConversions(
+    accessToken: string,
+    adAccountId: string,
+    limit: number = 100
+  ) {
+    const endpoint = `act_${adAccountId}/custom_conversions`;
+    const fields = "id,name,description,pixel_id,event_type,rule,default_conversion_value,creation_time,is_archived";
+    const params = { fields, limit };
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  // Get Pixel Events (via Graph API webhooks or server-side events)
+  async getPixelEventStats(
+    accessToken: string,
+    pixelId: string,
+    dateRange: { since: string; until?: string },
+    eventTypes?: string[],
+    limit: number = 100
+  ) {
+    const endpoint = `${pixelId}/stats`;
+    const params: any = {
+      aggregation: 'event_total_counts',
+      start_time: dateRange.since,
+      limit
+    };
+    
+    if (dateRange.until) {
+      params.end_time = dateRange.until;
+    }
+    
+    if (eventTypes && eventTypes.length > 0) {
+      params.event_types = eventTypes.join(',');
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  // Get Conversion Events with detailed breakdown
+  async getConversionEvents(
+    accessToken: string,
+    adAccountId: string,
+    dateRange: { since: string; until?: string },
+    limit: number = 100
+  ) {
+    const endpoint = `act_${adAccountId}/activities`;
+    const fields = "event_type,event_time,event_source_url,action_source,custom_data,user_data";
+    const params: any = {
+      fields,
+      event_type: 'CONVERSIONS_API',
+      since: dateRange.since,
+      limit
+    };
+    
+    if (dateRange.until) {
+      params.until = dateRange.until;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
 }
 
 // Export singleton instance

@@ -15,6 +15,9 @@ import {
   leadForms,
   businessAssets,
   insightBreakdowns,
+  pixelEvents,
+  pixelStats,
+  customConversions,
   type User,
   type UpsertUser,
   type MetaBusinessAccount,
@@ -47,6 +50,12 @@ import {
   type InsertBusinessAsset,
   type InsightBreakdown,
   type InsertInsightBreakdown,
+  type PixelEvent,
+  type InsertPixelEvent,
+  type PixelStats,
+  type InsertPixelStats,
+  type CustomConversion,
+  type InsertCustomConversion,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, inArray, sql } from "drizzle-orm";
@@ -794,6 +803,83 @@ export class DatabaseStorage implements IStorage {
 
   async getInsightBreakdownsByInsight(insightId: string): Promise<InsightBreakdown[]> {
     return db.select().from(insightBreakdowns).where(eq(insightBreakdowns.insightId, insightId));
+  }
+
+  // Pixel Events operations (NEW)
+  async upsertPixelEvent(data: InsertPixelEvent): Promise<PixelEvent> {
+    const [event] = await db
+      .insert(pixelEvents)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [pixelEvents.pixelId, pixelEvents.eventId],
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return event;
+  }
+
+  async getPixelEventsByPixel(pixelId: string): Promise<PixelEvent[]> {
+    return db.select().from(pixelEvents).where(eq(pixelEvents.pixelId, pixelId));
+  }
+
+  // Pixel Stats operations (NEW)
+  async upsertPixelStats(data: InsertPixelStats): Promise<PixelStats> {
+    const [stats] = await db
+      .insert(pixelStats)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [pixelStats.pixelId, pixelStats.dateStart],
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return stats;
+  }
+
+  async getPixelStatsByPixel(pixelId: string): Promise<PixelStats[]> {
+    return db.select().from(pixelStats).where(eq(pixelStats.pixelId, pixelId));
+  }
+
+  // Custom Conversions operations (NEW)
+  async upsertCustomConversion(data: InsertCustomConversion): Promise<CustomConversion> {
+    const [conversion] = await db
+      .insert(customConversions)
+      .values(data)
+      .onConflictDoUpdate({
+        target: customConversions.id,
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return conversion;
+  }
+
+  async getCustomConversionsByAdAccount(adAccountId: string): Promise<CustomConversion[]> {
+    return db.select().from(customConversions).where(eq(customConversions.adAccountId, adAccountId));
+  }
+
+  // Helper method to get business account by ad account (NEW)
+  async getBusinessAccountByAdAccount(adAccountId: string): Promise<MetaBusinessAccount | undefined> {
+    const [adAccount] = await db
+      .select()
+      .from(metaAdAccounts)
+      .where(eq(metaAdAccounts.id, adAccountId));
+    
+    if (!adAccount) return undefined;
+
+    const [businessAccount] = await db
+      .select()
+      .from(metaBusinessAccounts)
+      .where(eq(metaBusinessAccounts.id, adAccount.businessAccountId));
+    
+    return businessAccount;
   }
 }
 
