@@ -132,12 +132,25 @@ class MCPClient {
 
   async initialize(): Promise<void> {
     try {
-      // Test connection to MCP server
-      const response = await this.client.get('/health');
-      console.log('MCP Server connected successfully:', response.data);
+      // Test connection to Meta Ads MCP server with a simple JSON-RPC call
+      const testRequest = {
+        jsonrpc: '2.0',
+        id: '1',
+        method: 'tools/list',
+        params: {}
+      };
+      
+      const response = await this.client.post('/', testRequest, {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-META-APP-ID': process.env.META_APP_ID || '',
+        }
+      });
+      
+      console.log('Meta Ads MCP Server connected successfully');
       this.isInitialized = true;
     } catch (error) {
-      console.error('Failed to connect to MCP server:', error);
+      console.error('Failed to connect to Meta Ads MCP server:', error);
       console.log('MCP server might not be available. Some features will be limited.');
       // Don't throw error to allow app to start without MCP server
     }
@@ -152,22 +165,43 @@ class MCPClient {
     }
   }
 
-  private async makeRequest<T>(endpoint: string, accessToken: string, params?: any): Promise<T> {
+  private async makeRequest<T>(method: string, accessToken: string, params?: any): Promise<T> {
     if (!this.isInitialized) {
       throw new Error('MCP client not initialized');
     }
 
     try {
-      const response = await this.client.post<MCPResponse<T>>(endpoint, {
-        access_token: accessToken,
-        ...params,
+      const request = {
+        jsonrpc: '2.0',
+        id: Date.now().toString(),
+        method: `tools/call`,
+        params: {
+          name: method,
+          arguments: {
+            access_token: accessToken,
+            ...params,
+          }
+        }
+      };
+
+      const response = await this.client.post('/', request, {
+        headers: {
+          'Content-Type': 'application/json',
+          'X-META-APP-ID': process.env.META_APP_ID || '',
+        }
       });
 
-      if (response.data.status === 'error') {
-        throw new Error(response.data.error || 'MCP request failed');
+      if (response.data.error) {
+        throw new Error(response.data.error.message || 'MCP request failed');
       }
 
-      return response.data.data as T;
+      // Parse the JSON response from the MCP tool
+      const result = response.data.result?.content?.[0]?.text;
+      if (result) {
+        return JSON.parse(result);
+      }
+      
+      return response.data.result as T;
     } catch (error) {
       if (axios.isAxiosError(error)) {
         throw new Error(`MCP request failed: ${error.response?.status} ${error.response?.statusText}`);
@@ -181,9 +215,10 @@ class MCPClient {
   }
 
   async getCampaigns(accessToken: string, adAccountId: string): Promise<CampaignData[]> {
-    return await this.makeRequest<CampaignData[]>('/mcp_meta_ads_get_campaigns', accessToken, {
-      ad_account_id: adAccountId,
+    const result = await this.makeRequest<any>('get_campaigns', accessToken, {
+      account_id: adAccountId,
     });
+    return result.data || [];
   }
 
   async getAdSets(accessToken: string, campaignId: string): Promise<AdSetData[]> {

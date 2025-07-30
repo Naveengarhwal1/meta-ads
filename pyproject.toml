@@ -1,0 +1,15 @@
+[project]
+name = "repl-nix-workspace"
+version = "0.1.0"
+description = "Add your description here"
+requires-python = ">=3.11"
+dependencies = [
+    "aiohttp>=3.12.15",
+    "facebook-business>=23.0.1",
+    "fastmcp>=2.10.6",
+    "mcp>=1.12.2",
+    "pillow>=11.3.0",
+    "pydantic-settings>=2.10.1",
+    "python-dotenv>=1.1.1",
+    "requests>=2.32.4",
+]

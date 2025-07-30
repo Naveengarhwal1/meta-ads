@@ -1,19 +1,4 @@
-# Meta Ads MCP - Local Installation Guide
 
-This guide covers everything you need to know about installing and running Meta Ads MCP locally on your machine. For the easier Remote MCP option, **[🚀 get started here](https://pipeboard.co)**.
-
-## Table of Contents
-
-- [Prerequisites](#prerequisites)
-- [Installation Methods](#installation-methods)
-- [Authentication Setup](#authentication-setup)
-- [MCP Client Configuration](#mcp-client-configuration)
-- [Development Installation](#development-installation)
-- [Privacy and Security](#privacy-and-security)
-- [Testing and Verification](#testing-and-verification)
-- [Debugging and Logs](#debugging-and-logs)
-- [Troubleshooting](#troubleshooting)
-- [Advanced Configuration](#advanced-configuration)
 
 ## Prerequisites
 
@@ -40,10 +25,6 @@ pip install meta-ads-mcp
 
 ### Method 3: Development Installation
 
-```bash
-# Clone the repository
-git clone https://github.com/pipeboard-co/meta-ads-mcp.git
-cd meta-ads-mcp
 
 # Install in development mode
 uv pip install -e .
@@ -51,42 +32,6 @@ uv pip install -e .
 pip install -e .
 ```
 
-## Authentication Setup
-
-You have two authentication options:
-
-### Option 1: Pipeboard Authentication (Recommended)
-
-This is the easiest method that handles all OAuth complexity for you:
-
-1. **Sign up to Pipeboard**
-   - Visit [Pipeboard.co](https://pipeboard.co)
-   - Create an account
-
-2. **Generate API Token**
-   - Go to [pipeboard.co/api-tokens](https://pipeboard.co/api-tokens)
-   - Generate a new API token
-   - Copy the token securely
-
-3. **Set Environment Variable**
-   ```bash
-   # On macOS/Linux
-   export PIPEBOARD_API_TOKEN=your_pipeboard_token_here
-   
-   # On Windows (Command Prompt)
-   set PIPEBOARD_API_TOKEN=your_pipeboard_token_here
-   
-   # On Windows (PowerShell)
-   $env:PIPEBOARD_API_TOKEN="your_pipeboard_token_here"
-   ```
-
-4. **Make it Persistent**
-   
-   Add to your shell profile (`.bashrc`, `.zshrc`, etc.):
-   ```bash
-   echo 'export PIPEBOARD_API_TOKEN=your_pipeboard_token_here' >> ~/.bashrc
-   source ~/.bashrc
-   ```
 
 ### Option 2: Custom Meta App
 
@@ -94,13 +39,7 @@ If you prefer to use your own Meta Developer App, see [CUSTOM_META_APP.md](CUSTO
 
 ## MCP Client Configuration
 
-### Claude Desktop
 
-Add to your `claude_desktop_config.json`:
-
-**Location:**
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
 
 **Configuration:**
 ```json
@@ -117,31 +56,7 @@ Add to your `claude_desktop_config.json`:
 }
 ```
 
-### Cursor
 
-Add to your `~/.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "meta-ads": {
-      "command": "uvx", 
-      "args": ["meta-ads-mcp"],
-      "env": {
-        "PIPEBOARD_API_TOKEN": "your_pipeboard_token"
-      }
-    }
-  }
-}
-```
-
-### Cherry Studio
-
-In Cherry Studio settings, add a new MCP server:
-- **Name**: Meta Ads MCP
-- **Command**: `uvx`
-- **Arguments**: `["meta-ads-mcp"]`
-- **Environment Variables**: `PIPEBOARD_API_TOKEN=your_pipeboard_token`
 
 ## Development Installation
 
@@ -163,30 +78,6 @@ uv pip install -e .
 uv pip install -e ".[dev]"  # If dev dependencies are defined
 ```
 
-### Running from Source
-
-```bash
-# Set environment variable
-export PIPEBOARD_API_TOKEN=your_token
-
-# Run directly
-python -m meta_ads_mcp
-
-# Or if installed in development mode
-meta-ads-mcp
-```
-
-### Testing Your Installation
-
-```bash
-# Test the installation
-python -c "import meta_ads_mcp; print('Installation successful!')"
-
-# Test MCP server startup
-meta-ads-mcp --help
-```
-
-## Privacy and Security
 
 ### Token Storage and Caching
 
@@ -255,40 +146,6 @@ except Exception as e:
     print(f"Authentication failed: {e}")
 ```
 
-### Testing with MCP Client
-
-When using Meta Ads MCP with an LLM interface:
-
-1. Ensure the `PIPEBOARD_API_TOKEN` environment variable is set
-2. Verify account access by calling `mcp_meta_ads_get_ad_accounts`
-3. Check specific account details with `mcp_meta_ads_get_account_info`
-4. Test campaign retrieval with `mcp_meta_ads_get_campaigns`
-
-## Debugging and Logs
-
-### Log File Locations
-
-Debug logs are automatically created in platform-specific locations:
-
-- **macOS**: `~/Library/Application\ Support/meta-ads-mcp/meta_ads_debug.log`
-- **Windows**: `%APPDATA%\meta-ads-mcp\meta_ads_debug.log`
-- **Linux**: `~/.config/meta-ads-mcp/meta_ads_debug.log`
-
-### Enabling Debug Mode
-
-```bash
-# Set debug environment variable
-export META_ADS_DEBUG=true
-
-# Run with verbose output
-meta-ads-mcp --verbose
-```
-
-### Viewing Logs
-
-```bash
-# On macOS/Linux
-tail -f ~/Library/Application\ Support/meta-ads-mcp/meta_ads_debug.log
 
 # On Windows
 type %APPDATA%\meta-ads-mcp\meta_ads_debug.log

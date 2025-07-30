@@ -188,7 +188,10 @@ class ETLPipeline {
 
   private async syncAdSets(campaignId: string, accessToken: string): Promise<void> {
     try {
-      const adSets = await mcpClient.getAdSets(accessToken, campaignId);
+      // Fetch ad sets using direct Meta Graph API
+      const response = await fetch(`https://graph.facebook.com/v21.0/${campaignId}/adsets?fields=id,name,status,bid_strategy,daily_budget,lifetime_budget,start_time,end_time,targeting,bid_amount,created_time,updated_time&access_token=${accessToken}`);
+      const data = await response.json();
+      const adSets = data.data || [];
       
       for (const adSetData of adSets) {
         try {
@@ -224,7 +227,10 @@ class ETLPipeline {
 
   private async syncAds(adSetId: string, accessToken: string): Promise<void> {
     try {
-      const ads = await mcpClient.getAds(accessToken, adSetId);
+      // Fetch ads using direct Meta Graph API
+      const response = await fetch(`https://graph.facebook.com/v21.0/${adSetId}/ads?fields=id,name,status,creative,bid_info,targeting,created_time,updated_time&access_token=${accessToken}`);
+      const data = await response.json();
+      const ads = data.data || [];
       
       for (const adData of ads) {
         try {
