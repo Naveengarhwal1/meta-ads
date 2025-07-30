@@ -375,20 +375,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(404).json({ message: "Business account not found" });
       }
 
-      // Try to get insights to determine available metrics
+      // Query our existing insights data to determine available metrics
       try {
-        // Make a sample insights request to see what fields are available
-        const metaGraphAPI = new MetaGraphAPI();
-        const sampleInsights = await metaGraphAPI.getInsights(
-          businessAccount.accessToken,
-          adAccount.externalId,
-          'account',
-          'yesterday',
-          undefined,
-          1
-        );
-
-        // Extract available metrics from the insights API response structure
+        // Get sample insights from our database to see what metrics we have
+        const existingInsights = await storage.getInsightsByAdAccount(adAccountId, 5);
+        
+        // Start with core metrics that should always be available
         const availableMetrics = [
           { id: "impressions", label: "Impressions", category: "Reach", type: "number" },
           { id: "clicks", label: "Clicks", category: "Engagement", type: "number" },
@@ -400,26 +392,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { id: "frequency", label: "Frequency", category: "Reach", type: "number" },
           { id: "conversions", label: "Conversions", category: "Results", type: "number" },
           { id: "unique_clicks", label: "Unique Clicks", category: "Engagement", type: "number" },
-          { id: "cost_per_action_type", label: "Cost per Action", category: "Efficiency", type: "currency" },
         ];
 
-        // If we have actual insights data, we could extend this to include custom action types
-        if (sampleInsights.data && sampleInsights.data.length > 0) {
-          const insight = sampleInsights.data[0] as any;
-          if (insight.actions) {
-            // Add action-based metrics dynamically
-            insight.actions.forEach((action: any) => {
-              availableMetrics.push({
-                id: `action_${action.action_type}`,
-                label: `${action.action_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`,
-                category: "Actions",
-                type: "number"
-              });
-            });
+        // If we have stored insights data, check for additional metrics
+        if (existingInsights && existingInsights.length > 0) {
+          const sampleInsight = existingInsights[0];
+          
+          // Add conditional metrics based on what's actually in our data
+          if (sampleInsight.videoViews && sampleInsight.videoViews > 0) {
+            availableMetrics.push(
+              { id: "video_views", label: "Video Views", category: "Engagement", type: "number" },
+              { id: "video_25_percent_views", label: "Video 25% Views", category: "Engagement", type: "number" },
+              { id: "video_50_percent_views", label: "Video 50% Views", category: "Engagement", type: "number" },
+              { id: "video_75_percent_views", label: "Video 75% Views", category: "Engagement", type: "number" },
+              { id: "video_100_percent_views", label: "Video 100% Views", category: "Engagement", type: "number" }
+            );
+          }
+
+          if (sampleInsight.costPerConversion) {
+            availableMetrics.push({ id: "cost_per_conversion", label: "Cost per Conversion", category: "Efficiency", type: "currency" });
+          }
+
+          if (sampleInsight.roas) {
+            availableMetrics.push({ id: "roas", label: "ROAS", category: "Efficiency", type: "number" });
           }
         }
 
-        res.json({ metrics: availableMetrics });
+        // Check for action types from our stored ad_actions data
+        const actionTypes = await storage.getActionTypesByAdAccount(adAccountId);
+        actionTypes.forEach((actionType: string) => {
+          availableMetrics.push({
+            id: `action_${actionType}`,
+            label: `${actionType.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`,
+            category: "Actions",
+            type: "number"
+          });
+        });
+
+        res.json(availableMetrics);
       } catch (insightsError) {
         console.error("Error fetching sample insights:", insightsError);
         // Return basic metrics if insights request fails
@@ -434,7 +444,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           { id: "frequency", label: "Frequency", category: "Reach", type: "number" },
           { id: "conversions", label: "Conversions", category: "Results", type: "number" },
         ];
-        res.json({ metrics: basicMetrics });
+        res.json(basicMetrics);
       }
     } catch (error) {
       console.error("Error fetching available metrics:", error);

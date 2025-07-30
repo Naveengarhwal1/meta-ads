@@ -979,6 +979,27 @@ export class DatabaseStorage implements IStorage {
     return account;
   }
 
+  // Get insights by ad account (for metrics determination)
+  async getInsightsByAdAccount(adAccountId: string, limit: number = 10): Promise<AdInsight[]> {
+    return await db
+      .select()
+      .from(adInsights)
+      .where(eq(adInsights.adAccountId, adAccountId))
+      .orderBy(desc(adInsights.dateStart))
+      .limit(limit);
+  }
+
+  // Get available action types by ad account (for dynamic metrics)
+  async getActionTypesByAdAccount(adAccountId: string): Promise<string[]> {
+    const actions = await db
+      .selectDistinct({ actionType: adActions.actionType })
+      .from(adActions)
+      .innerJoin(adInsights, eq(adActions.insightId, adInsights.id))
+      .where(eq(adInsights.adAccountId, adAccountId));
+    
+    return actions.map(action => action.actionType);
+  }
+
   // Account Settings operations
   async upsertAccountSettings(settings: InsertAccountSettings): Promise<AccountSettings> {
     const [upserted] = await db
