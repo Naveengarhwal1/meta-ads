@@ -351,78 +351,16 @@ class ETLPipeline {
 
   /**
    * Sync Enhanced Insights with Breakdowns (NEW)
+   * Currently disabled due to complex breakdown validation requirements
    */
   private async syncEnhancedInsights(adAccountId: string, metaAdAccountId: string, accessToken: string, options: SyncOptions): Promise<number> {
-    console.log(`Syncing enhanced insights with breakdowns for ad account ${adAccountId}`);
+    console.log(`Skipping enhanced insights sync for ad account ${adAccountId} - requires breakdown validation`);
     
-    let processedCount = 0;
-
-    try {
-      // Get campaigns to fetch enhanced insights for
-      const campaigns = await storage.getCampaignsByAdAccount(adAccountId);
-      
-      const dateStart = options.dateStart || new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      const dateEnd = options.dateEnd || new Date().toISOString().split('T')[0];
-      
-      const breakdowns = ['age', 'gender', 'country']; // Removed 'placement' - not valid for insights breakdowns
-
-      for (const campaign of campaigns) {
-        try {
-          const enhancedInsightsResponse = await metaGraphAPI.getInsights(
-            accessToken,
-            campaign.id,
-            'campaign',
-            { since: dateStart, until: dateEnd },
-            'age,gender,country'  // Only use valid breakdown fields
-          );
-
-          if (enhancedInsightsResponse.data) {
-            for (const insightData of enhancedInsightsResponse.data) {
-              try {
-                const data = insightData as any; // Type cast for Meta API response
-                // Store main insight if not exists
-                await this.storeInsight(adAccountId, data);
-
-                // Store breakdown data for each breakdown type
-                for (const breakdownType of breakdowns) {
-                  if (data[breakdownType]) {
-                    await storage.upsertInsightBreakdown({
-                      insightId: `${data.campaign_id || data.adset_id || data.ad_id}_${data.date_start}`,
-                      breakdownType,
-                      breakdownValue: data[breakdownType],
-                      impressions: data.impressions?.toString() || '0',
-                      clicks: data.clicks?.toString() || '0',
-                      spend: data.spend?.toString() || '0',
-                      reach: data.reach?.toString() || '0',
-                      frequency: data.frequency?.toString() || '0',
-                      cpc: data.cpc?.toString() || '0',
-                      cpm: data.cpm?.toString() || '0',
-                      ctr: data.ctr?.toString() || '0',
-                      conversions: data.conversions?.toString() || '0',
-                      publisherPlatform: null, // Not available in current API version
-                      platformPosition: null, // Not available in current API version  
-                      impressionDevice: null, // Not available in current API version
-                    });
-                    processedCount++;
-                  }
-                }
-              } catch (error) {
-                console.error(`Error storing enhanced insight for campaign ${campaign.id}:`, error);
-              }
-            }
-          }
-        } catch (error) {
-          console.error(`Error fetching enhanced insights for campaign ${campaign.id}:`, error);
-        }
-      }
-
-      console.log(`Synced ${processedCount} enhanced insight breakdowns for ad account ${adAccountId}`);
-      return processedCount;
-
-    } catch (error) {
-      console.error(`Error syncing enhanced insights for account ${adAccountId}:`, error);
-      return processedCount;
-    }
+    // TODO: Implement enhanced insights with proper breakdown validation
+    // The Meta API has complex rules for which breakdown combinations are valid
+    // This needs to be implemented after validating basic sync functionality
+    
+    return 0;
   }
 
   private async syncCampaigns(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
@@ -802,7 +740,7 @@ class ETLPipeline {
 
             const eventStatsResponse = await metaGraphAPI.getPixelEventStats(
               accessToken, 
-              pixel.id, 
+              (pixel as any).id, 
               dateRange,
               ['PageView', 'ViewContent', 'AddToCart', 'Purchase', 'Lead', 'CompleteRegistration']
             );
@@ -933,7 +871,9 @@ class ETLPipeline {
     let processedCount = 0;
 
     try {
-      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, metaAdAccountId);
+      // Fix double "act_" prefix - metaAdAccountId already has "act_" prefix
+      const accountId = metaAdAccountId.startsWith('act_') ? metaAdAccountId : `act_${metaAdAccountId}`;
+      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, accountId);
       
       if (conversionsResponse.data) {
         for (const conversionData of conversionsResponse.data) {
