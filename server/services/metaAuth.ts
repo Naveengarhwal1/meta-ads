@@ -101,7 +101,29 @@ export async function handleMetaCallback(code: string, state: string): Promise<{
     }
 
     const tokenData = await tokenResponse.json();
-    const accessToken = tokenData.access_token;
+    let accessToken = tokenData.access_token;
+
+    // Exchange for long-lived token (extends from 1-2 hours to 60 days)
+    try {
+      const longLivedTokenResponse = await fetch(
+        `https://graph.facebook.com/v21.0/oauth/access_token?` +
+        `grant_type=fb_exchange_token&` +
+        `client_id=${META_APP_ID}&` +
+        `client_secret=${META_APP_SECRET}&` +
+        `fb_exchange_token=${accessToken}`
+      );
+
+      if (longLivedTokenResponse.ok) {
+        const longLivedData = await longLivedTokenResponse.json();
+        accessToken = longLivedData.access_token;
+        console.log('Successfully exchanged for long-lived token (60 days)');
+      } else {
+        console.warn('Long-lived token exchange failed, using short-lived token');
+      }
+    } catch (error) {
+      console.warn('Long-lived token exchange error:', error);
+      // Continue with short-lived token
+    }
 
     // Get user's business accounts
     const businessResponse = await fetch(`https://graph.facebook.com/v21.0/me/businesses?access_token=${accessToken}&fields=id,name,verification_status,permitted_roles`);

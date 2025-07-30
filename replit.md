@@ -166,6 +166,12 @@ The application is designed to scale horizontally with stateless backend service
 
 ## Recent Changes (Jan 30, 2025)
 
+### Meta Token Optimization - COMPLETED ✅
+- **Enhancement**: Implemented long-lived token exchange for improved user experience
+- **Benefit**: Meta access tokens now last 60 days instead of 1-2 hours
+- **Implementation**: Automatic token upgrade during OAuth callback with fallback safety
+- **Result**: Significantly reduced re-authentication frequency for users
+
 ### Critical Pixel Events Tracking Implementation - COMPLETED ✅
 - **Enhancement**: Comprehensive pixel events tracking infrastructure with Meta's 2025 Conversions API standards
 - **Database Expansion**: Added 3 new tables (pixelEvents, pixelStats, customConversions) with 47+ fields
