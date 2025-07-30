@@ -549,22 +549,7 @@ export class DatabaseStorage implements IStorage {
     return upserted;
   }
 
-  async getInsightsByAdAccount(adAccountId: string, startDate?: Date, endDate?: Date): Promise<AdInsight[]> {
-    const whereConditions = [eq(adInsights.adAccountId, adAccountId)];
-    
-    if (startDate) {
-      whereConditions.push(gte(adInsights.dateStart, startDate));
-    }
-    if (endDate) {
-      whereConditions.push(lte(adInsights.dateStop, endDate));
-    }
 
-    return await db
-      .select()
-      .from(adInsights)
-      .where(and(...whereConditions))
-      .orderBy(desc(adInsights.dateStart));
-  }
 
   async getInsightsByCampaign(campaignId: string, startDate?: Date, endDate?: Date): Promise<AdInsight[]> {
     const whereConditions = [eq(adInsights.campaignId, campaignId)];
@@ -979,14 +964,28 @@ export class DatabaseStorage implements IStorage {
     return account;
   }
 
-  // Get insights by ad account (for metrics determination)
-  async getInsightsByAdAccount(adAccountId: string, limit: number = 10): Promise<AdInsight[]> {
-    return await db
+  // Get insights by ad account (for metrics determination) - combined method
+  async getInsightsByAdAccount(adAccountId: string, startDate?: Date, endDate?: Date, limit?: number): Promise<AdInsight[]> {
+    const whereConditions = [eq(adInsights.adAccountId, adAccountId)];
+    
+    if (startDate) {
+      whereConditions.push(gte(adInsights.dateStart, startDate));
+    }
+    if (endDate) {
+      whereConditions.push(lte(adInsights.dateStop, endDate));
+    }
+
+    const query = db
       .select()
       .from(adInsights)
-      .where(eq(adInsights.adAccountId, adAccountId))
-      .orderBy(desc(adInsights.dateStart))
-      .limit(limit);
+      .where(and(...whereConditions))
+      .orderBy(desc(adInsights.dateStart));
+
+    if (limit) {
+      query.limit(limit);
+    }
+
+    return await query;
   }
 
   // Get available action types by ad account (for dynamic metrics)
@@ -998,6 +997,32 @@ export class DatabaseStorage implements IStorage {
       .where(eq(adInsights.adAccountId, adAccountId));
     
     return actions.map(action => action.actionType);
+  }
+
+  // Get insights by date range (for export functionality)
+  async getInsightsByDateRange(
+    adAccountId: string, 
+    startDate: Date, 
+    endDate: Date,
+    limit?: number
+  ): Promise<AdInsight[]> {
+    const query = db
+      .select()
+      .from(adInsights)
+      .where(
+        and(
+          eq(adInsights.adAccountId, adAccountId),
+          gte(adInsights.dateStart, startDate),
+          lte(adInsights.dateStop, endDate)
+        )
+      )
+      .orderBy(desc(adInsights.dateStart));
+
+    if (limit) {
+      query.limit(limit);
+    }
+
+    return await query;
   }
 
   // Account Settings operations
@@ -1077,7 +1102,6 @@ export class DatabaseStorage implements IStorage {
     await db
       .update(customMetrics)
       .set({
-        isActive: false,
         updatedAt: new Date(),
       })
       .where(eq(customMetrics.id, id));

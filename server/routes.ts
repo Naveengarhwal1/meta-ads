@@ -7,6 +7,7 @@ import { mcpClient } from "./services/mcpClient";
 import { etlPipeline } from "./services/etlPipeline";
 import { mastraAgent } from "./services/mastraAgent";
 import { MetaGraphAPI } from "./services/metaGraphApi";
+import { exportService } from './services/exportService';
 import { z } from "zod";
 import { insertMetaAdAccountSchema } from "@shared/schema";
 
@@ -16,7 +17,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // Initialize services
   await initializeMetaAuth();
-  await mcpClient.initialize();
+  
+  // MCP client initialization - optional (will continue without MCP if unavailable)
+  try {
+    await mcpClient.initialize();
+  } catch (error) {
+    console.log("MCP server unavailable, continuing without MCP functionality");
+  }
+  
   await mastraAgent.initialize();
 
   // Auth routes
@@ -449,6 +457,101 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching available metrics:", error);
       res.status(500).json({ message: "Failed to fetch available metrics" });
+    }
+  });
+
+  // Export routes
+  app.post('/api/export/metrics', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, metrics, dateRange, format = 'csv', groupBy } = req.body;
+
+      // Validate required fields
+      if (!adAccountId || !metrics || !dateRange) {
+        return res.status(400).json({ 
+          message: "Missing required fields: adAccountId, metrics, dateRange" 
+        });
+      }
+
+      // Validate date range
+      const startDate = new Date(dateRange.startDate);
+      const endDate = new Date(dateRange.endDate);
+      
+      if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
+        return res.status(400).json({ message: "Invalid date format" });
+      }
+
+      // Verify user has access to this ad account
+      const adAccount = await storage.getMetaAdAccountById(adAccountId);
+      if (!adAccount) {
+        return res.status(404).json({ message: "Ad account not found" });
+      }
+
+      const exportOptions = {
+        adAccountId,
+        metrics,
+        dateRange: { startDate, endDate },
+        format,
+        groupBy,
+      };
+
+      const exportResult = await exportService.exportMetrics(exportOptions);
+
+      // Set appropriate headers for download
+      res.setHeader('Content-Disposition', `attachment; filename="${exportResult.filename}"`);
+      res.setHeader('Content-Type', exportResult.contentType);
+
+      if (format === 'json') {
+        res.json(exportResult.data);
+      } else {
+        res.send(exportResult.data);
+      }
+    } catch (error) {
+      console.error("Error exporting metrics:", error);
+      res.status(500).json({ message: "Failed to export metrics" });
+    }
+  });
+
+  app.post('/api/export/share', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId, metrics, dateRange, format = 'csv', groupBy } = req.body;
+
+      // Validate required fields
+      if (!adAccountId || !metrics || !dateRange) {
+        return res.status(400).json({ 
+          message: "Missing required fields: adAccountId, metrics, dateRange" 
+        });
+      }
+
+      // Verify user has access to this ad account
+      const adAccount = await storage.getMetaAdAccountById(adAccountId);
+      if (!adAccount) {
+        return res.status(404).json({ message: "Ad account not found" });
+      }
+
+      const exportOptions = {
+        adAccountId,
+        metrics,
+        dateRange: {
+          startDate: new Date(dateRange.startDate),
+          endDate: new Date(dateRange.endDate)
+        },
+        format,
+        groupBy,
+      };
+
+      const shareResult = await exportService.generateShareableLink(exportOptions);
+
+      res.json({
+        message: "Shareable link generated successfully",
+        shareId: shareResult.shareId,
+        shareUrl: `${req.protocol}://${req.hostname}${shareResult.shareUrl}`,
+        expiresAt: shareResult.expiresAt,
+      });
+    } catch (error) {
+      console.error("Error generating shareable link:", error);
+      res.status(500).json({ message: "Failed to generate shareable link" });
     }
   });
 

@@ -16,11 +16,12 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { Plus, Save, Settings, Target, BarChart3, Brain } from "lucide-react";
+import { Plus, Save, Settings, Target, BarChart3, Brain, Download } from "lucide-react";
 import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { AccountSettings, CustomMetric } from "@shared/schema";
+import ExportDialog from "@/components/ExportDialog";
 
 // Form schemas
 const accountSettingsSchema = z.object({
@@ -285,29 +286,27 @@ export default function AccountSetup() {
           </CardContent>
         </Card>
       ) : (
-
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
-          <TabsTrigger value="ai-training" className="flex items-center gap-2">
-            <Brain className="h-4 w-4" />
-            AI Training
-          </TabsTrigger>
-          <TabsTrigger value="ai-settings" className="flex items-center gap-2">
-            <Settings className="h-4 w-4" />
-            AI Settings
-          </TabsTrigger>
-          <TabsTrigger value="metrics" className="flex items-center gap-2">
-            <BarChart3 className="h-4 w-4" />
-            Default Metrics
-          </TabsTrigger>
-          <TabsTrigger value="custom-metrics" className="flex items-center gap-2">
-            <Target className="h-4 w-4" />
-            Custom Metrics
-          </TabsTrigger>
-        </TabsList>
-
         <Form {...settingsForm}>
           <form onSubmit={settingsForm.handleSubmit(onSettingsSubmit)} className="space-y-6">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+              <TabsList className="grid w-full grid-cols-4">
+                <TabsTrigger value="ai-training" className="flex items-center gap-2">
+                  <Brain className="h-4 w-4" />
+                  AI Training
+                </TabsTrigger>
+                <TabsTrigger value="ai-settings" className="flex items-center gap-2">
+                  <Settings className="h-4 w-4" />
+                  AI Settings
+                </TabsTrigger>
+                <TabsTrigger value="metrics" className="flex items-center gap-2">
+                  <BarChart3 className="h-4 w-4" />
+                  Default Metrics
+                </TabsTrigger>
+                <TabsTrigger value="custom-metrics" className="flex items-center gap-2">
+                  <Target className="h-4 w-4" />
+                  Custom Metrics
+                </TabsTrigger>
+              </TabsList>
             
             <TabsContent value="ai-training">
               <Card>
@@ -590,7 +589,20 @@ export default function AccountSetup() {
             <TabsContent value="metrics">
               <Card>
                 <CardHeader>
-                  <CardTitle>Default Metric</CardTitle>
+                  <CardTitle className="flex items-center justify-between">
+                    Default Metric
+                    {selectedAdAccountId && availableMetrics.length > 0 && (
+                      <ExportDialog 
+                        adAccountId={selectedAdAccountId} 
+                        availableMetrics={availableMetrics}
+                      >
+                        <Button variant="outline" size="sm">
+                          <Download className="h-4 w-4 mr-2" />
+                          Export Metrics
+                        </Button>
+                      </ExportDialog>
+                    )}
+                  </CardTitle>
                   <CardDescription>
                     It's the list of metrics which you would like to see in your every report by default. 
                     Sequence of the metrics on the dashboard would be shown in the same sequence as 
@@ -664,199 +676,74 @@ export default function AccountSetup() {
                 <CardHeader>
                   <CardTitle className="flex items-center justify-between">
                     Define Custom Metric  
-                    <Dialog open={isCustomMetricDialogOpen} onOpenChange={setIsCustomMetricDialogOpen}>
-                      <DialogTrigger asChild>
-                        <Button size="sm">
-                          <Plus className="h-4 w-4 mr-2" />
-                          Create Custom Metric
-                        </Button>
-                      </DialogTrigger>
-                      <DialogContent className="sm:max-w-md">
-                        <DialogHeader>
-                          <DialogTitle>Create custom metric</DialogTitle>
-                          <DialogDescription>
-                            Define your custom metric by selecting numerator and denominator fields.
-                          </DialogDescription>
-                        </DialogHeader>
-                        <Form {...customMetricForm}>
-                          <form onSubmit={customMetricForm.handleSubmit(onCustomMetricSubmit)} className="space-y-4">
-                            <FormField
-                              control={customMetricForm.control}
-                              name="name"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Metric Name</FormLabel>
-                                  <FormControl>
-                                    <Input placeholder="e.g., Click-to-Purchase Rate" {...field} />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <FormField
-                              control={customMetricForm.control}
-                              name="description"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Description (Optional)</FormLabel>
-                                  <FormControl>
-                                    <Textarea
-                                      placeholder="Brief description of what this metric measures..."
-                                      className="min-h-[60px]"
-                                      {...field}
-                                    />
-                                  </FormControl>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <div className="grid grid-cols-2 gap-4">
-                              <FormField
-                                control={customMetricForm.control}
-                                name="numerator"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Numerator</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                      <FormControl>
-                                        <SelectTrigger>
-                                          <SelectValue placeholder="Select field" />
-                                        </SelectTrigger>
-                                      </FormControl>
-                                      <SelectContent>
-                                        {availableMetrics.map((metric: any) => (
-                                          <SelectItem key={metric.id} value={metric.id}>
-                                            {metric.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-
-                              <FormField
-                                control={customMetricForm.control}
-                                name="denominator"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Denominator</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                      <FormControl>
-                                        <SelectTrigger>
-                                          <SelectValue placeholder="Select field" />
-                                        </SelectTrigger>
-                                      </FormControl>
-                                      <SelectContent>
-                                        {availableMetrics.map((metric: any) => (
-                                          <SelectItem key={metric.id} value={metric.id}>
-                                            {metric.label}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                  </FormItem>
-                                )}
-                              />
-                            </div>
-
-                            <FormField
-                              control={customMetricForm.control}
-                              name="displayFormat"
-                              render={({ field }) => (
-                                <FormItem>
-                                  <FormLabel>Display Format</FormLabel>
-                                  <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                      <SelectTrigger>
-                                        <SelectValue />
-                                      </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                      <SelectItem value="number">Number</SelectItem>
-                                      <SelectItem value="percentage">Percentage</SelectItem>
-                                      <SelectItem value="currency">Currency</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                  <FormMessage />
-                                </FormItem>
-                              )}
-                            />
-
-                            <DialogFooter>
-                              <Button
-                                type="button"
-                                variant="outline"
-                                onClick={() => setIsCustomMetricDialogOpen(false)}
-                              >
-                                Cancel
-                              </Button>
-                              <Button type="submit" disabled={createMetricMutation.isPending}>
-                                {createMetricMutation.isPending ? "Creating..." : "Create"}
-                              </Button>
-                            </DialogFooter>
-                          </form>
-                        </Form>
-                      </DialogContent>
-                    </Dialog>
+                    <div className="flex space-x-2">
+                      {selectedAdAccountId && availableMetrics.length > 0 && (
+                        <ExportDialog 
+                          adAccountId={selectedAdAccountId} 
+                          availableMetrics={availableMetrics}
+                        >
+                          <Button variant="outline" size="sm">
+                            <Download className="h-4 w-4 mr-2" />
+                            Export Data
+                          </Button>
+                        </ExportDialog>
+                      )}
+                      <Dialog open={isCustomMetricDialogOpen} onOpenChange={setIsCustomMetricDialogOpen}>
+                        <DialogTrigger asChild>
+                          <Button size="sm">
+                            <Plus className="h-4 w-4 mr-2" />
+                            Create Custom Metric
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-md">
+                          <DialogHeader>
+                            <DialogTitle>Custom Metrics Coming Soon</DialogTitle>
+                          </DialogHeader>
+                          <div className="text-center py-8 text-muted-foreground">
+                            <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                            <p className="text-sm">
+                              Advanced custom metric calculations are being built to help you create
+                              sophisticated KPIs tailored to your business needs.
+                            </p>
+                            <p className="text-sm mt-2">
+                              For now, use the Export feature to download your current metrics data.
+                            </p>
+                          </div>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
                   </CardTitle>
                   <CardDescription>
-                    You can define and create your custom metrics on the platform. Head on the Setup 
-                    button and click on custom metric.
+                    Create custom calculated metrics using combinations of your existing data fields.
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
-                  {metricsLoading ? (
-                    <div className="text-center py-8 text-muted-foreground">Loading custom metrics...</div>
-                  ) : !customMetrics || (customMetrics as CustomMetric[]).length === 0 ? (
-                    <div className="text-center py-8 text-muted-foreground">
-                      No custom metrics created yet. Click "Create Custom Metric" to get started.
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {(customMetrics as CustomMetric[]).map((metric) => (
-                        <div key={metric.id} className="border rounded-lg p-4">
-                          <div className="flex items-start justify-between">
-                            <div>
-                              <h4 className="font-medium">{metric.name}</h4>
-                              {metric.description && (
-                                <p className="text-sm text-muted-foreground mt-1">
-                                  {metric.description}
-                                </p>
-                              )}
-                              <div className="flex items-center gap-2 mt-2">
-                                <Badge variant="outline">{metric.numerator}</Badge>
-                                <span className="text-muted-foreground">/</span>
-                                <Badge variant="outline">{metric.denominator || "1"}</Badge>
-                                <Badge variant="secondary">{metric.displayFormat}</Badge>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                <CardContent className="space-y-6">
+                  <div className="text-center py-8 text-muted-foreground">
+                    <p>Custom metrics functionality coming soon.</p>
+                    <p className="text-sm">Export your current metrics data using the Export button above.</p>
+                  </div>
                 </CardContent>
               </Card>
             </TabsContent>
-
-            <div className="flex justify-end pt-6 border-t">
+            
+            <div className="flex justify-end space-x-4 pt-6">
+              <Button type="button" variant="outline" onClick={() => navigate('/')}>
+                Cancel
+              </Button>
               <Button 
                 type="submit" 
-                disabled={saveSettingsMutation.isPending}
-                className="flex items-center gap-2"
+                disabled={!selectedAdAccountId || settingsMutation.isPending}
+                className="flex items-center space-x-2"
               >
                 <Save className="h-4 w-4" />
-                {saveSettingsMutation.isPending ? "Saving..." : "Save Settings"}
+                <span>
+                  {settingsMutation.isPending ? 'Saving...' : 'Save Settings'}
+                </span>
               </Button>
             </div>
+            </Tabs>
           </form>
         </Form>
-      </Tabs>
       )}
     </div>
   );
