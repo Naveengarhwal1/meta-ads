@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Plus, Save, Settings, Target, BarChart3, Brain } from "lucide-react";
+import { Link } from "wouter";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import type { AccountSettings, CustomMetric } from "@shared/schema";
@@ -82,29 +83,36 @@ const FOCUS_AREAS = [
 export default function AccountSetup() {
   const [location] = useLocation();
   const urlParams = location.includes('?') ? new URLSearchParams(location.split('?')[1]) : new URLSearchParams();
-  const adAccountId = urlParams.get("adAccountId");
+  const initialAdAccountId = urlParams.get("adAccountId");
+  
+  const [selectedAdAccountId, setSelectedAdAccountId] = useState<string>(initialAdAccountId || "");
   const [isCustomMetricDialogOpen, setIsCustomMetricDialogOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("ai-training");
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
+  // Fetch available ad accounts
+  const { data: adAccounts = [], isLoading: accountsLoading } = useQuery({
+    queryKey: ["/api/meta/ad-accounts"],
+  });
+
   // Fetch current settings
   const { data: settings, isLoading: settingsLoading } = useQuery({
-    queryKey: [`/api/account-settings/${adAccountId}`],
-    enabled: !!adAccountId,
+    queryKey: [`/api/account-settings/${selectedAdAccountId}`],
+    enabled: !!selectedAdAccountId,
   });
 
   // Fetch custom metrics
   const { data: customMetrics = [], isLoading: metricsLoading } = useQuery({
-    queryKey: [`/api/custom-metrics/${adAccountId}`],
-    enabled: !!adAccountId,
+    queryKey: [`/api/custom-metrics/${selectedAdAccountId}`],
+    enabled: !!selectedAdAccountId,
   });
 
   // Account settings form
   const settingsForm = useForm<AccountSettingsForm>({
     resolver: zodResolver(accountSettingsSchema),
     defaultValues: {
-      adAccountId: adAccountId || "",
+      adAccountId: selectedAdAccountId || "",
       aiTone: "professional",
       responseLength: "balanced",
       includeRecommendations: true,
@@ -118,25 +126,30 @@ export default function AccountSetup() {
   const customMetricForm = useForm<CustomMetricForm>({
     resolver: zodResolver(customMetricSchema),
     defaultValues: {
-      adAccountId: adAccountId || "",
+      adAccountId: selectedAdAccountId || "",
       displayFormat: "number",
       decimalPlaces: 2,
       category: "custom",
     },
   });
 
-  // Update form when settings load
+  // Update form when settings load or account changes
   useEffect(() => {
     if (settings && typeof settings === 'object') {
       const settingsData = settings as any;
       settingsForm.reset({
         ...settingsData,
-        adAccountId: adAccountId || "",
+        adAccountId: selectedAdAccountId || "",
         focusAreas: Array.isArray(settingsData.focusAreas) ? settingsData.focusAreas : [],
         defaultMetrics: Array.isArray(settingsData.defaultMetrics) ? settingsData.defaultMetrics : [],
       });
     }
-  }, [settings, settingsForm, adAccountId]);
+  }, [settings, settingsForm, selectedAdAccountId]);
+
+  // Update custom metric form when account changes
+  useEffect(() => {
+    customMetricForm.setValue("adAccountId", selectedAdAccountId || "");
+  }, [selectedAdAccountId, customMetricForm]);
 
   // Save settings mutation
   const saveSettingsMutation = useMutation({
@@ -148,7 +161,7 @@ export default function AccountSetup() {
         title: "Success",
         description: "Account settings saved successfully",
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/account-settings/${adAccountId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/account-settings/${selectedAdAccountId}`] });
     },
     onError: (error: any) => {
       toast({
@@ -169,10 +182,10 @@ export default function AccountSetup() {
         title: "Success",
         description: "Custom metric created successfully",
       });
-      queryClient.invalidateQueries({ queryKey: [`/api/custom-metrics/${adAccountId}`] });
+      queryClient.invalidateQueries({ queryKey: [`/api/custom-metrics/${selectedAdAccountId}`] });
       setIsCustomMetricDialogOpen(false);
       customMetricForm.reset({
-        adAccountId: adAccountId || "",
+        adAccountId: selectedAdAccountId || "",
         displayFormat: "number",
         decimalPlaces: 2,
         category: "custom",
@@ -197,28 +210,87 @@ export default function AccountSetup() {
 
   const selectedMetrics = settingsForm.watch("defaultMetrics") || [];
 
-  if (!adAccountId) {
-    return (
-      <div className="container mx-auto p-6">
-        <Card>
-          <CardContent className="pt-6">
-            <p className="text-center text-muted-foreground">
-              Please select an ad account to set up.
-            </p>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // Find selected account details
+  const selectedAccount = Array.isArray(adAccounts) 
+    ? adAccounts.find((account: any) => account.id === selectedAdAccountId) 
+    : null;
 
   return (
     <div className="container mx-auto p-6 max-w-4xl">
       <div className="mb-8">
-        <h1 className="text-3xl font-bold mb-2">Add Account Instructions</h1>
+        <h1 className="text-3xl font-bold mb-2">Account Setup</h1>
         <p className="text-muted-foreground">
-          Click on the "Instructions" tab after coming on the Settings page.
+          Configure AI training, preferences, and custom metrics for your ad accounts.
         </p>
       </div>
+
+      {/* Ad Account Selector */}
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Select Ad Account</CardTitle>
+          <CardDescription>
+            Choose the ad account you want to configure
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {accountsLoading ? (
+            <div className="flex items-center space-x-2">
+              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+              <span className="text-sm text-muted-foreground">Loading ad accounts...</span>
+            </div>
+          ) : !adAccounts || !Array.isArray(adAccounts) || adAccounts.length === 0 ? (
+            <div className="text-center py-4">
+              <p className="text-muted-foreground mb-4">No ad accounts found.</p>
+              <Button asChild>
+                <Link href="/meta-oauth">Connect Meta Account</Link>
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <Select value={selectedAdAccountId} onValueChange={setSelectedAdAccountId}>
+                <SelectTrigger className="w-full">
+                  <SelectValue placeholder="Select an ad account" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Array.isArray(adAccounts) && adAccounts.map((account: any) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      <div className="flex items-center justify-between w-full">
+                        <span>{account.accountName}</span>
+                        <Badge variant={account.isActive ? "default" : "secondary"} className="ml-2">
+                          {account.isActive ? "Active" : "Inactive"}
+                        </Badge>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              
+              {selectedAccount && (
+                <div className="flex items-center space-x-4 text-sm text-muted-foreground">
+                  <span>ID: {selectedAccount.accountId}</span>
+                  <span>Currency: {selectedAccount.currency}</span>
+                  <span>Timezone: {selectedAccount.timezone}</span>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Show configuration only when account is selected */}
+      {!selectedAdAccountId ? (
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center py-12">
+              <Settings className="w-16 h-16 text-muted-foreground mx-auto mb-4" />
+              <h3 className="text-lg font-semibold mb-2">Select an Ad Account</h3>
+              <p className="text-muted-foreground">
+                Please select an ad account above to configure its settings.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
 
       <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
         <TabsList className="grid w-full grid-cols-4">
@@ -784,6 +856,7 @@ export default function AccountSetup() {
           </form>
         </Form>
       </Tabs>
+      )}
     </div>
   );
 }
