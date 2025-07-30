@@ -68,7 +68,7 @@ const FOCUS_AREAS = [
 ];
 
 export default function AccountSetup() {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const urlParams = location.includes('?') ? new URLSearchParams(location.split('?')[1]) : new URLSearchParams();
   const initialAdAccountId = urlParams.get("adAccountId");
   
@@ -727,7 +727,7 @@ export default function AccountSetup() {
             </TabsContent>
             
             <div className="flex justify-end space-x-4 pt-6">
-              <Button type="button" variant="outline" onClick={() => navigate('/')}>
+              <Button type="button" variant="outline" onClick={() => setLocation('/')}>
                 Cancel
               </Button>
               <Button 
