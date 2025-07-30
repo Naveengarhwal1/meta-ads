@@ -337,7 +337,7 @@ export class MetaGraphAPI {
     objectId: string,
     level: 'ad' | 'adset' | 'campaign' | 'account' = 'ad',
     timeRange: string | { since: string; until: string } = 'last_7d',
-    breakdowns: string[] = ['age', 'gender', 'country', 'placement'],
+    breakdowns: string[] = ['age', 'gender', 'country'], // Removed 'placement' - not valid
     limit: number = 100,
     after?: string
   ) {

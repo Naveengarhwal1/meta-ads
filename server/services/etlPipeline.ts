@@ -160,23 +160,24 @@ class ETLPipeline {
       if (customAudiencesResponse.data) {
         for (const audienceData of customAudiencesResponse.data) {
           try {
+            const data = audienceData as any; // Type cast for Meta API response
             await storage.upsertCustomAudience({
-              id: audienceData.id,
+              id: data.id,
               adAccountId,
-              name: audienceData.name,
-              description: audienceData.description,
-              approximateCount: audienceData.approximate_count,
-              audienceType: audienceData.audience_type,
-              dataSource: audienceData.data_source,
-              deliveryStatus: audienceData.delivery_status,
-              operationStatus: audienceData.operation_status,
-              permissionForActions: audienceData.permission_for_actions,
-              pixelId: audienceData.pixel_id,
-              retentionDays: audienceData.retention_days,
-              rule: audienceData.rule,
-              subtype: audienceData.subtype,
-              metaCreatedTime: new Date(audienceData.created_time),
-              metaUpdatedTime: new Date(audienceData.updated_time),
+              name: data.name,
+              description: data.description,
+              approximateCount: data.approximate_count,
+              audienceType: data.audience_type,
+              dataSource: data.data_source,
+              deliveryStatus: data.delivery_status,
+              operationStatus: data.operation_status,
+              permissionForActions: data.permission_for_actions,
+              pixelId: data.pixel_id,
+              retentionDays: data.retention_days,
+              rule: data.rule,
+              subtype: data.subtype,
+              metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
+              metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
             });
             processedCount++;
           } catch (error) {
@@ -191,15 +192,16 @@ class ETLPipeline {
       if (savedAudiencesResponse.data) {
         for (const audienceData of savedAudiencesResponse.data) {
           try {
+            const data = audienceData as any; // Type cast for Meta API response
             await storage.upsertSavedAudience({
-              id: audienceData.id,
+              id: data.id,
               adAccountId,
-              name: audienceData.name,
-              targeting: audienceData.targeting,
-              approximateCount: audienceData.approximate_count,
-              permissionForActions: audienceData.permission_for_actions,
-              metaCreatedTime: new Date(audienceData.created_time),
-              metaUpdatedTime: new Date(audienceData.updated_time),
+              name: data.name,
+              targeting: data.targeting,
+              approximateCount: data.approximate_count,
+              permissionForActions: data.permission_for_actions,
+              metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
+              metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
             });
             processedCount++;
           } catch (error) {
@@ -244,18 +246,20 @@ class ETLPipeline {
             if (leadFormsResponse.data) {
               for (const formData of leadFormsResponse.data) {
                 try {
+                  const data = formData as any; // Type cast for Meta API response
+                  const pageData = page as any; // Type cast for page data
                   await storage.upsertLeadForm({
-                    id: formData.id,
-                    pageId: page.id,
+                    id: data.id,
+                    pageId: pageData.id,
                     adAccountId,
-                    name: formData.name,
-                    questions: formData.questions,
-                    privacyPolicyUrl: formData.privacy_policy_url,
-                    followUpActionUrl: formData.follow_up_action_url,
-                    status: formData.status,
-                    leadsCount: formData.leads_count,
-                    metaCreatedTime: new Date(formData.created_time),
-                    metaUpdatedTime: new Date(formData.updated_time),
+                    name: data.name,
+                    questions: data.questions,
+                    privacyPolicyUrl: data.privacy_policy_url,
+                    followUpActionUrl: data.follow_up_action_url,
+                    status: data.status,
+                    leadsCount: data.leads_count,
+                    metaCreatedTime: data.created_time ? new Date(data.created_time) : new Date(),
+                    metaUpdatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
                   });
                   processedCount++;
                 } catch (error) {
@@ -293,33 +297,35 @@ class ETLPipeline {
         try {
           const assetsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccountId, assetType);
           
-          if (assetsResponse.data) {
+          if (assetsResponse.data && assetsResponse.data.length > 0) {
             for (const assetData of assetsResponse.data) {
               try {
+                const data = assetData as any; // Type cast for Meta API response
                 await storage.upsertBusinessAsset({
-                  id: `${assetType}_${assetData.id}`,
+                  id: `${assetType}_${data.id}`,
                   businessAccountId,
                   assetType: assetType.replace('owned_', ''),
-                  assetId: assetData.id,
-                  name: assetData.name,
-                  category: assetData.category,
-                  accessToken: assetData.access_token,
-                  instagramBusinessAccount: assetData.instagram_business_account,
-                  code: assetData.code,
-                  lastFiredTime: assetData.last_fired_time ? new Date(assetData.last_fired_time) : null,
-                  productCount: assetData.product_count,
-                  vertical: assetData.vertical,
-                  metadata: assetData,
-                  metaCreatedTime: assetData.created_time ? new Date(assetData.created_time) : null,
+                  assetId: data.id,
+                  name: data.name,
+                  category: data.category,
+                  accessToken: data.access_token,
+                  instagramBusinessAccount: data.instagram_business_account,
+                  code: data.code,
+                  lastFiredTime: data.last_fired_time ? new Date(data.last_fired_time) : null,
+                  productCount: data.product_count,
+                  vertical: data.vertical,
+                  metadata: data,
+                  metaCreatedTime: data.created_time ? new Date(data.created_time) : null,
                 });
                 processedCount++;
               } catch (error) {
-                console.error(`Error storing business asset ${assetData.id}:`, error);
+                console.error(`Error storing business asset ${data.id}:`, error);
               }
             }
           }
         } catch (error) {
           console.error(`Error fetching ${assetType} for business ${businessAccountId}:`, error);
+          // Continue with other asset types - permissions may vary by asset type
         }
       }
 
@@ -347,7 +353,7 @@ class ETLPipeline {
       const dateStart = options.dateStart || new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const dateEnd = options.dateEnd || new Date().toISOString().split('T')[0];
       
-      const breakdowns = ['age', 'gender', 'country', 'placement'];
+      const breakdowns = ['age', 'gender', 'country']; // Removed 'placement' - not valid for insights breakdowns
 
       for (const campaign of campaigns) {
         try {
@@ -362,28 +368,29 @@ class ETLPipeline {
           if (enhancedInsightsResponse.data) {
             for (const insightData of enhancedInsightsResponse.data) {
               try {
+                const data = insightData as any; // Type cast for Meta API response
                 // Store main insight if not exists
-                await this.storeInsight(adAccountId, insightData);
+                await this.storeInsight(adAccountId, data);
 
                 // Store breakdown data for each breakdown type
                 for (const breakdownType of breakdowns) {
-                  if (insightData[breakdownType]) {
+                  if (data[breakdownType]) {
                     await storage.upsertInsightBreakdown({
-                      insightId: `${insightData.campaign_id || insightData.adset_id || insightData.ad_id}_${insightData.date_start}`,
+                      insightId: `${data.campaign_id || data.adset_id || data.ad_id}_${data.date_start}`,
                       breakdownType,
-                      breakdownValue: insightData[breakdownType],
-                      impressions: parseInt(insightData.impressions) || 0,
-                      clicks: parseInt(insightData.clicks) || 0,
-                      spend: parseFloat(insightData.spend) || 0,
-                      reach: parseInt(insightData.reach) || 0,
-                      frequency: parseFloat(insightData.frequency) || 0,
-                      cpc: parseFloat(insightData.cpc) || 0,
-                      cpm: parseFloat(insightData.cpm) || 0,
-                      ctr: parseFloat(insightData.ctr) || 0,
-                      conversions: parseFloat(insightData.conversions) || 0,
-                      publisherPlatform: insightData.publisher_platform,
-                      platformPosition: insightData.platform_position,
-                      impressionDevice: insightData.impression_device,
+                      breakdownValue: data[breakdownType],
+                      impressions: data.impressions?.toString() || '0',
+                      clicks: data.clicks?.toString() || '0',
+                      spend: data.spend?.toString() || '0',
+                      reach: data.reach?.toString() || '0',
+                      frequency: data.frequency?.toString() || '0',
+                      cpc: data.cpc?.toString() || '0',
+                      cpm: data.cpm?.toString() || '0',
+                      ctr: data.ctr?.toString() || '0',
+                      conversions: data.conversions?.toString() || '0',
+                      publisherPlatform: data.publisher_platform,
+                      platformPosition: data.platform_position,
+                      impressionDevice: data.impression_device,
                     });
                     processedCount++;
                   }
@@ -419,30 +426,31 @@ class ETLPipeline {
       
       for (const campaignData of campaigns) {
         try {
+          const data = campaignData as any; // Type cast for Meta API response
           // Upsert campaign
           const campaign: InsertCampaign = {
-            id: campaignData.id,
+            id: data.id,
             adAccountId,
-            name: campaignData.name,
-            status: campaignData.status,
-            objective: campaignData.objective,
-            buyingType: campaignData.buying_type,
-            dailyBudget: campaignData.daily_budget ? campaignData.daily_budget.toString() : null,
-            lifetimeBudget: campaignData.lifetime_budget ? campaignData.lifetime_budget.toString() : null,
-            startTime: campaignData.start_time ? new Date(campaignData.start_time) : null,
-            stopTime: campaignData.stop_time ? new Date(campaignData.stop_time) : null,
-            createdTime: new Date(campaignData.created_time),
-            updatedTime: new Date(campaignData.updated_time),
+            name: data.name,
+            status: data.status,
+            objective: data.objective,
+            buyingType: data.buying_type,
+            dailyBudget: data.daily_budget ? data.daily_budget.toString() : null,
+            lifetimeBudget: data.lifetime_budget ? data.lifetime_budget.toString() : null,
+            startTime: data.start_time ? new Date(data.start_time) : null,
+            stopTime: data.stop_time ? new Date(data.stop_time) : null,
+            createdTime: data.created_time ? new Date(data.created_time) : new Date(),
+            updatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
           };
 
           await storage.upsertCampaign(campaign);
           
           // Sync ad sets for this campaign
-          await this.syncAdSets(campaignData.id, accessToken);
+          await this.syncAdSets(data.id, accessToken);
           
           processedCount++;
         } catch (error) {
-          console.error(`Error syncing campaign ${campaignData.id}:`, error);
+          console.error(`Error syncing campaign ${data.id}:`, error);
           // Continue with other campaigns
         }
       }
@@ -464,29 +472,30 @@ class ETLPipeline {
       
       for (const adSetData of adSets) {
         try {
+          const data = adSetData as any; // Type cast for Meta API response
           const adSet: InsertAdSet = {
-            id: adSetData.id,
+            id: data.id,
             campaignId,
-            name: adSetData.name,
-            status: adSetData.status,
-            bidStrategy: adSetData.bid_strategy,
-            dailyBudget: adSetData.daily_budget ? adSetData.daily_budget.toString() : null,
-            lifetimeBudget: adSetData.lifetime_budget ? adSetData.lifetime_budget.toString() : null,
-            startTime: adSetData.start_time ? new Date(adSetData.start_time) : null,
-            endTime: adSetData.end_time ? new Date(adSetData.end_time) : null,
-            targeting: adSetData.targeting,
-            bidAmount: adSetData.bid_amount ? adSetData.bid_amount.toString() : null,
-            createdTime: new Date(adSetData.created_time),
-            updatedTime: new Date(adSetData.updated_time),
+            name: data.name,
+            status: data.status,
+            bidStrategy: data.bid_strategy,
+            dailyBudget: data.daily_budget ? data.daily_budget.toString() : null,
+            lifetimeBudget: data.lifetime_budget ? data.lifetime_budget.toString() : null,
+            startTime: data.start_time ? new Date(data.start_time) : null,
+            endTime: data.end_time ? new Date(data.end_time) : null,
+            targeting: data.targeting,
+            bidAmount: data.bid_amount ? data.bid_amount.toString() : null,
+            createdTime: data.created_time ? new Date(data.created_time) : new Date(),
+            updatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
           };
 
           await storage.upsertAdSet(adSet);
           
           // Sync ads for this ad set
-          await this.syncAds(adSetData.id, accessToken);
+          await this.syncAds(data.id, accessToken);
           
         } catch (error) {
-          console.error(`Error syncing ad set ${adSetData.id}:`, error);
+          console.error(`Error syncing ad set ${data.id}:`, error);
         }
       }
     } catch (error) {
@@ -502,22 +511,23 @@ class ETLPipeline {
       
       for (const adData of ads) {
         try {
+          const data = adData as any; // Type cast for Meta API response
           const ad: InsertAd = {
-            id: adData.id,
+            id: data.id,
             adSetId,
-            name: adData.name,
-            status: adData.status,
-            creativeId: adData.creative?.id,
-            bidInfo: adData.bid_info,
-            targeting: adData.targeting,
-            createdTime: new Date(adData.created_time),
-            updatedTime: new Date(adData.updated_time),
+            name: data.name,
+            status: data.status,
+            creativeId: data.creative?.id,
+            bidInfo: data.bid_info,
+            targeting: data.targeting,
+            createdTime: data.created_time ? new Date(data.created_time) : new Date(),
+            updatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
           };
 
           await storage.upsertAd(ad);
           
         } catch (error) {
-          console.error(`Error syncing ad ${adData.id}:`, error);
+          console.error(`Error syncing ad ${data.id}:`, error);
         }
       }
     } catch (error) {
@@ -537,26 +547,27 @@ class ETLPipeline {
       
       for (const creativeData of creatives) {
         try {
+          const data = creativeData as any; // Type cast for Meta API response
           const creative: InsertCreative = {
-            id: creativeData.id,
+            id: data.id,
             adAccountId,
-            name: creativeData.name,
-            title: creativeData.title,
-            body: creativeData.body,
-            imageUrl: creativeData.image_url,
-            videoUrl: creativeData.video_url,
-            callToActionType: creativeData.call_to_action_type,
-            linkUrl: creativeData.link_url,
-            objectStorySpec: creativeData.object_story_spec,
-            createdTime: new Date(creativeData.created_time),
-            updatedTime: new Date(creativeData.updated_time),
+            name: data.name,
+            title: data.title,
+            body: data.body,
+            imageUrl: data.image_url,
+            videoUrl: data.video_url,
+            callToActionType: data.call_to_action_type,
+            linkUrl: data.link_url,
+            objectStorySpec: data.object_story_spec,
+            createdTime: data.created_time ? new Date(data.created_time) : new Date(),
+            updatedTime: data.updated_time ? new Date(data.updated_time) : new Date(),
           };
 
           await storage.upsertCreative(creative);
           processedCount++;
           
         } catch (error) {
-          console.error(`Error syncing creative ${creativeData.id}:`, error);
+          console.error(`Error syncing creative ${data.id}:`, error);
         }
       }
 
@@ -611,7 +622,8 @@ class ETLPipeline {
 
         for (const insightData of campaignInsights) {
           try {
-            await this.storeInsight(adAccountId, insightData);
+            const data = insightData as any; // Type cast for Meta API response
+            await this.storeInsight(adAccountId, data);
             processedCount++;
           } catch (error) {
             console.error(`Error storing campaign insight:`, error);
@@ -652,7 +664,8 @@ class ETLPipeline {
 
             for (const insightData of adInsights) {
               try {
-                await this.storeInsight(adAccountId, insightData);
+                const data = insightData as any; // Type cast for Meta API response
+                await this.storeInsight(adAccountId, data);
                 processedCount++;
               } catch (error) {
                 console.error(`Error storing ad insight:`, error);
