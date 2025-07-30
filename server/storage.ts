@@ -10,6 +10,11 @@ import {
   adActions,
   aiInsights,
   syncJobs,
+  customAudiences,
+  savedAudiences,
+  leadForms,
+  businessAssets,
+  insightBreakdowns,
   type User,
   type UpsertUser,
   type MetaBusinessAccount,
@@ -32,6 +37,16 @@ import {
   type InsertAiInsight,
   type SyncJob,
   type InsertSyncJob,
+  type CustomAudience,
+  type InsertCustomAudience,
+  type SavedAudience,
+  type InsertSavedAudience,
+  type LeadForm,
+  type InsertLeadForm,
+  type BusinessAsset,
+  type InsertBusinessAsset,
+  type InsightBreakdown,
+  type InsertInsightBreakdown,
 } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, and, gte, lte, inArray, sql } from "drizzle-orm";
@@ -679,6 +694,106 @@ export class DatabaseStorage implements IStorage {
       .groupBy(creatives.id)
       .orderBy(desc(sql`SUM(${adInsights.conversions})`))
       .limit(limit);
+  }
+
+  // Custom Audiences operations (NEW)
+  async upsertCustomAudience(data: InsertCustomAudience): Promise<CustomAudience> {
+    const [audience] = await db
+      .insert(customAudiences)
+      .values(data)
+      .onConflictDoUpdate({
+        target: customAudiences.id,
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return audience;
+  }
+
+  async getCustomAudiencesByAdAccount(adAccountId: string): Promise<CustomAudience[]> {
+    return db.select().from(customAudiences).where(eq(customAudiences.adAccountId, adAccountId));
+  }
+
+  // Saved Audiences operations (NEW)
+  async upsertSavedAudience(data: InsertSavedAudience): Promise<SavedAudience> {
+    const [audience] = await db
+      .insert(savedAudiences)
+      .values(data)
+      .onConflictDoUpdate({
+        target: savedAudiences.id,
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return audience;
+  }
+
+  async getSavedAudiencesByAdAccount(adAccountId: string): Promise<SavedAudience[]> {
+    return db.select().from(savedAudiences).where(eq(savedAudiences.adAccountId, adAccountId));
+  }
+
+  // Lead Forms operations (NEW)
+  async upsertLeadForm(data: InsertLeadForm): Promise<LeadForm> {
+    const [form] = await db
+      .insert(leadForms)
+      .values(data)
+      .onConflictDoUpdate({
+        target: leadForms.id,
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return form;
+  }
+
+  async getLeadFormsByAdAccount(adAccountId: string): Promise<LeadForm[]> {
+    return db.select().from(leadForms).where(eq(leadForms.adAccountId, adAccountId));
+  }
+
+  // Business Assets operations (NEW)
+  async upsertBusinessAsset(data: InsertBusinessAsset): Promise<BusinessAsset> {
+    const [asset] = await db
+      .insert(businessAssets)
+      .values(data)
+      .onConflictDoUpdate({
+        target: businessAssets.id,
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return asset;
+  }
+
+  async getBusinessAssetsByBusiness(businessAccountId: string): Promise<BusinessAsset[]> {
+    return db.select().from(businessAssets).where(eq(businessAssets.businessAccountId, businessAccountId));
+  }
+
+  // Enhanced Insight Breakdowns operations (NEW)
+  async upsertInsightBreakdown(data: InsertInsightBreakdown): Promise<InsightBreakdown> {
+    const [breakdown] = await db
+      .insert(insightBreakdowns)
+      .values(data)
+      .onConflictDoUpdate({
+        target: [insightBreakdowns.insightId, insightBreakdowns.breakdownType, insightBreakdowns.breakdownValue],
+        set: {
+          ...data,
+          createdAt: new Date(),
+        },
+      })
+      .returning();
+    return breakdown;
+  }
+
+  async getInsightBreakdownsByInsight(insightId: string): Promise<InsightBreakdown[]> {
+    return db.select().from(insightBreakdowns).where(eq(insightBreakdowns.insightId, insightId));
   }
 }
 

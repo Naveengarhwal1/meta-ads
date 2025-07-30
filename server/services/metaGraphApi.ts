@@ -262,6 +262,141 @@ export class MetaGraphAPI {
 
     return this.makeRequest(endpoint, accessToken, params);
   }
+
+  /**
+   * Get Custom Audiences - Critical for retargeting
+   */
+  async getCustomAudiences(
+    accessToken: string,
+    adAccountId: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${adAccountId}/customaudiences`;
+    const params: Record<string, any> = {
+      fields: "id,name,description,approximate_count,audience_type,data_source,delivery_status,operation_status,permission_for_actions,pixel_id,retention_days,rule,subtype,created_time,updated_time",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get Saved Audiences - Reusable targeting templates
+   */
+  async getSavedAudiences(
+    accessToken: string,
+    adAccountId: string, 
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${adAccountId}/saved_audiences`;
+    const params: Record<string, any> = {
+      fields: "id,name,targeting,approximate_count,permission_for_actions,created_time,updated_time",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get Lead Forms - For lead generation campaigns
+   */
+  async getLeadForms(
+    accessToken: string,
+    pageId: string,
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${pageId}/leadgen_forms`;
+    const params: Record<string, any> = {
+      fields: "id,name,questions,privacy_policy_url,follow_up_action_url,created_time,updated_time,status,leads_count",
+      limit,
+    };
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get Enhanced Insights with Breakdowns - Demographics and placement data
+   */
+  async getInsightsWithBreakdowns(
+    accessToken: string,
+    objectId: string,
+    level: 'ad' | 'adset' | 'campaign' | 'account' = 'ad',
+    timeRange: string | { since: string; until: string } = 'last_7d',
+    breakdowns: string[] = ['age', 'gender', 'country', 'placement'],
+    limit: number = 100,
+    after?: string
+  ) {
+    const endpoint = `${objectId}/insights`;
+    const params: Record<string, any> = {
+      // Enhanced fields including placement and demographic data
+      fields: "account_id,account_name,campaign_id,campaign_name,adset_id,adset_name,ad_id,ad_name,impressions,clicks,spend,cpc,cpm,ctr,reach,frequency,actions,conversions,unique_clicks,cost_per_action_type,publisher_platform,platform_position,impression_device",
+      level,
+      limit,
+    };
+
+    // Handle time range
+    if (typeof timeRange === 'object' && timeRange.since && timeRange.until) {
+      params.time_range = JSON.stringify(timeRange);
+    } else {
+      params.date_preset = timeRange;
+    }
+
+    // Add breakdowns
+    if (breakdowns.length > 0) {
+      params.breakdowns = breakdowns.join(',');
+    }
+
+    if (after) {
+      params.after = after;
+    }
+
+    return this.makeRequest(endpoint, accessToken, params);
+  }
+
+  /**
+   * Get Business Assets - Pages, Pixels, etc.
+   */
+  async getBusinessAssets(
+    accessToken: string,
+    businessId: string,
+    assetType: 'owned_ad_accounts' | 'owned_pages' | 'owned_pixels' | 'owned_product_catalogs',
+    limit: number = 100
+  ) {
+    const endpoint = `${businessId}/${assetType}`;
+    let fields = '';
+    
+    switch (assetType) {
+      case 'owned_pages':
+        fields = "id,name,category,access_token,instagram_business_account";
+        break;
+      case 'owned_pixels':
+        fields = "id,name,code,creation_time,last_fired_time";
+        break;
+      case 'owned_product_catalogs':
+        fields = "id,name,product_count,vertical,created_time";
+        break;
+      default:
+        fields = "id,name,account_id,currency,timezone_name";
+    }
+
+    const params = { fields, limit };
+    return this.makeRequest(endpoint, accessToken, params);
+  }
 }
 
 // Export singleton instance

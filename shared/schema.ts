@@ -242,12 +242,121 @@ export const aiInsights = pgTable("ai_insights", {
   index("idx_insights_created").on(table.createdAt),
 ]);
 
+// Custom Audiences for retargeting
+export const customAudiences = pgTable("custom_audiences", {
+  id: varchar("id").primaryKey(),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  description: text("description"),
+  approximateCount: integer("approximate_count"),
+  audienceType: varchar("audience_type"), // WEBSITE, CUSTOMER_LIST, MOBILE_APP, etc.
+  dataSource: varchar("data_source"),
+  deliveryStatus: varchar("delivery_status"),
+  operationStatus: varchar("operation_status"),
+  permissionForActions: varchar("permission_for_actions"),
+  pixelId: varchar("pixel_id"),
+  retentionDays: integer("retention_days"),
+  rule: jsonb("rule"),
+  subtype: varchar("subtype"), // CUSTOM, LOOKALIKE, etc.
+  metaCreatedTime: timestamp("meta_created_time"),
+  metaUpdatedTime: timestamp("meta_updated_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_custom_audiences_account").on(table.adAccountId),
+  index("idx_custom_audiences_type").on(table.audienceType),
+  index("idx_custom_audiences_subtype").on(table.subtype),
+]);
+
+// Saved Audiences for reusable targeting
+export const savedAudiences = pgTable("saved_audiences", {
+  id: varchar("id").primaryKey(),
+  adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  targeting: jsonb("targeting").notNull(),
+  approximateCount: integer("approximate_count"),
+  permissionForActions: varchar("permission_for_actions"),
+  metaCreatedTime: timestamp("meta_created_time"),
+  metaUpdatedTime: timestamp("meta_updated_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_saved_audiences_account").on(table.adAccountId),
+]);
+
+// Lead Forms for lead generation campaigns
+export const leadForms = pgTable("lead_forms", {
+  id: varchar("id").primaryKey(),
+  pageId: varchar("page_id").notNull(),
+  adAccountId: varchar("ad_account_id").references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
+  name: varchar("name").notNull(),
+  questions: jsonb("questions"),
+  privacyPolicyUrl: varchar("privacy_policy_url"),
+  followUpActionUrl: varchar("follow_up_action_url"),
+  status: varchar("status"),
+  leadsCount: integer("leads_count").default(0),
+  metaCreatedTime: timestamp("meta_created_time"),
+  metaUpdatedTime: timestamp("meta_updated_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_lead_forms_page").on(table.pageId),
+  index("idx_lead_forms_account").on(table.adAccountId),
+  index("idx_lead_forms_status").on(table.status),
+]);
+
+// Business Assets (Pages, Pixels, etc.)
+export const businessAssets = pgTable("business_assets", {
+  id: varchar("id").primaryKey(),
+  businessAccountId: varchar("business_account_id").notNull().references(() => metaBusinessAccounts.id, { onDelete: 'cascade' }),
+  assetType: varchar("asset_type").notNull(), // page, pixel, product_catalog
+  assetId: varchar("asset_id").notNull(),
+  name: varchar("name").notNull(),
+  category: varchar("category"),
+  accessToken: varchar("access_token"),
+  instagramBusinessAccount: varchar("instagram_business_account"),
+  code: text("code"), // For pixels
+  lastFiredTime: timestamp("last_fired_time"), // For pixels
+  productCount: integer("product_count"), // For catalogs
+  vertical: varchar("vertical"), // For catalogs
+  metadata: jsonb("metadata"),
+  metaCreatedTime: timestamp("meta_created_time"),
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_business_assets_business").on(table.businessAccountId),
+  index("idx_business_assets_type").on(table.assetType),
+  index("idx_business_assets_asset_id").on(table.assetId),
+]);
+
+// Enhanced Insights with Breakdowns (Demographics, Placement, etc.)
+export const insightBreakdowns = pgTable("insight_breakdowns", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  insightId: varchar("insight_id").notNull().references(() => adInsights.id, { onDelete: 'cascade' }),
+  breakdownType: varchar("breakdown_type").notNull(), // age, gender, country, placement, etc.
+  breakdownValue: varchar("breakdown_value").notNull(), // 25-34, male, US, facebook_feed, etc.
+  impressions: bigint("impressions", { mode: 'number' }).default(0),
+  clicks: bigint("clicks", { mode: 'number' }).default(0),
+  spend: decimal("spend", { precision: 12, scale: 2 }).default('0'),
+  reach: bigint("reach", { mode: 'number' }).default(0),
+  frequency: decimal("frequency", { precision: 8, scale: 4 }),
+  cpc: decimal("cpc", { precision: 10, scale: 4 }),
+  cpm: decimal("cpm", { precision: 10, scale: 4 }),
+  ctr: decimal("ctr", { precision: 8, scale: 6 }),
+  conversions: decimal("conversions", { precision: 10, scale: 4 }).default('0'),
+  publisherPlatform: varchar("publisher_platform"), // facebook, instagram, messenger, audience_network
+  platformPosition: varchar("platform_position"), // feed, story, right_column, etc.
+  impressionDevice: varchar("impression_device"), // desktop, mobile
+  createdAt: timestamp("created_at").defaultNow(),
+}, (table) => [
+  index("idx_breakdown_insight").on(table.insightId),
+  index("idx_breakdown_type").on(table.breakdownType),
+  index("idx_breakdown_value").on(table.breakdownValue),
+  index("idx_breakdown_platform").on(table.publisherPlatform),
+]);
+
 // Data sync jobs tracking
 export const syncJobs = pgTable("sync_jobs", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
-  jobType: varchar("job_type").notNull(), // 'campaigns', 'insights', 'creatives', 'full_sync'
+  jobType: varchar("job_type").notNull(), // 'campaigns', 'insights', 'creatives', 'audiences', 'lead_forms', 'business_assets', 'full_sync'
   status: varchar("status").notNull().default('pending'), // 'pending', 'running', 'completed', 'failed'
   startedAt: timestamp("started_at"),
   completedAt: timestamp("completed_at"),
@@ -286,6 +395,9 @@ export const metaAdAccountsRelations = relations(metaAdAccounts, ({ one, many })
   campaigns: many(campaigns),
   creatives: many(creatives),
   insights: many(adInsights),
+  customAudiences: many(customAudiences),
+  savedAudiences: many(savedAudiences),
+  leadForms: many(leadForms),
   syncJobs: many(syncJobs),
 }));
 
@@ -381,6 +493,42 @@ export const syncJobsRelations = relations(syncJobs, ({ one }) => ({
   }),
 }));
 
+// Additional relations for new tables
+export const customAudiencesRelations = relations(customAudiences, ({ one }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [customAudiences.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+}));
+
+export const savedAudiencesRelations = relations(savedAudiences, ({ one }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [savedAudiences.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+}));
+
+export const leadFormsRelations = relations(leadForms, ({ one }) => ({
+  adAccount: one(metaAdAccounts, {
+    fields: [leadForms.adAccountId],
+    references: [metaAdAccounts.id],
+  }),
+}));
+
+export const businessAssetsRelations = relations(businessAssets, ({ one }) => ({
+  businessAccount: one(metaBusinessAccounts, {
+    fields: [businessAssets.businessAccountId],
+    references: [metaBusinessAccounts.id],
+  }),
+}));
+
+export const insightBreakdownsRelations = relations(insightBreakdowns, ({ one }) => ({
+  insight: one(adInsights, {
+    fields: [insightBreakdowns.insightId],
+    references: [adInsights.id],
+  }),
+}));
+
 // Insert schemas
 export const insertUserSchema = createInsertSchema(users).omit({
   id: true,
@@ -459,3 +607,15 @@ export type AiInsight = typeof aiInsights.$inferSelect;
 export type InsertAiInsight = z.infer<typeof insertAiInsightSchema>;
 export type SyncJob = typeof syncJobs.$inferSelect;
 export type InsertSyncJob = z.infer<typeof insertSyncJobSchema>;
+
+// New data types
+export type CustomAudience = typeof customAudiences.$inferSelect;
+export type InsertCustomAudience = typeof customAudiences.$inferInsert;
+export type SavedAudience = typeof savedAudiences.$inferSelect;
+export type InsertSavedAudience = typeof savedAudiences.$inferInsert;
+export type LeadForm = typeof leadForms.$inferSelect;
+export type InsertLeadForm = typeof leadForms.$inferInsert;
+export type BusinessAsset = typeof businessAssets.$inferSelect;
+export type InsertBusinessAsset = typeof businessAssets.$inferInsert;
+export type InsightBreakdown = typeof insightBreakdowns.$inferSelect;
+export type InsertInsightBreakdown = typeof insightBreakdowns.$inferInsert;

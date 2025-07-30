@@ -82,11 +82,27 @@ class ETLPipeline {
         case 'creatives':
           recordsProcessed = await this.syncCreatives(adAccount.id, adAccount.accountId, accessToken);
           break;
+        case 'audiences':
+          recordsProcessed = await this.syncAudiences(adAccount.id, adAccount.accountId, accessToken);
+          break;
+        case 'lead_forms':
+          recordsProcessed = await this.syncLeadForms(adAccount.id, adAccount.accountId, accessToken);
+          break;
+        case 'business_assets':
+          recordsProcessed = await this.syncBusinessAssets(syncJob.userId, adAccount.businessAccountId, accessToken);
+          break;
+        case 'enhanced_insights':
+          recordsProcessed = await this.syncEnhancedInsights(adAccount.id, adAccount.accountId, accessToken, options);
+          break;
         case 'full_sync':
           const campaignCount = await this.syncCampaigns(adAccount.id, adAccount.accountId, accessToken);
           const creativeCount = await this.syncCreatives(adAccount.id, adAccount.accountId, accessToken);
+          const audienceCount = await this.syncAudiences(adAccount.id, adAccount.accountId, accessToken);
+          const leadFormCount = await this.syncLeadForms(adAccount.id, adAccount.accountId, accessToken);
+          const businessAssetCount = await this.syncBusinessAssets(syncJob.userId, adAccount.businessAccountId, accessToken);
           const insightCount = await this.syncInsights(adAccount.id, adAccount.accountId, accessToken, options);
-          recordsProcessed = campaignCount + creativeCount + insightCount;
+          const enhancedInsightCount = await this.syncEnhancedInsights(adAccount.id, adAccount.accountId, accessToken, options);
+          recordsProcessed = campaignCount + creativeCount + audienceCount + leadFormCount + businessAssetCount + insightCount + enhancedInsightCount;
           break;
         default:
           throw new Error(`Unknown sync type: ${syncJob.jobType}`);
@@ -126,6 +142,268 @@ class ETLPipeline {
       });
     } finally {
       this.activeSyncs.delete(syncKey);
+    }
+  }
+
+  /**
+   * Sync Custom and Saved Audiences (NEW)
+   */
+  private async syncAudiences(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
+    console.log(`Syncing audiences for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      // Sync Custom Audiences
+      const customAudiencesResponse = await metaGraphAPI.getCustomAudiences(accessToken, `act_${metaAdAccountId}`);
+      
+      if (customAudiencesResponse.data) {
+        for (const audienceData of customAudiencesResponse.data) {
+          try {
+            await storage.upsertCustomAudience({
+              id: audienceData.id,
+              adAccountId,
+              name: audienceData.name,
+              description: audienceData.description,
+              approximateCount: audienceData.approximate_count,
+              audienceType: audienceData.audience_type,
+              dataSource: audienceData.data_source,
+              deliveryStatus: audienceData.delivery_status,
+              operationStatus: audienceData.operation_status,
+              permissionForActions: audienceData.permission_for_actions,
+              pixelId: audienceData.pixel_id,
+              retentionDays: audienceData.retention_days,
+              rule: audienceData.rule,
+              subtype: audienceData.subtype,
+              metaCreatedTime: new Date(audienceData.created_time),
+              metaUpdatedTime: new Date(audienceData.updated_time),
+            });
+            processedCount++;
+          } catch (error) {
+            console.error(`Error storing custom audience ${audienceData.id}:`, error);
+          }
+        }
+      }
+
+      // Sync Saved Audiences
+      const savedAudiencesResponse = await metaGraphAPI.getSavedAudiences(accessToken, `act_${metaAdAccountId}`);
+      
+      if (savedAudiencesResponse.data) {
+        for (const audienceData of savedAudiencesResponse.data) {
+          try {
+            await storage.upsertSavedAudience({
+              id: audienceData.id,
+              adAccountId,
+              name: audienceData.name,
+              targeting: audienceData.targeting,
+              approximateCount: audienceData.approximate_count,
+              permissionForActions: audienceData.permission_for_actions,
+              metaCreatedTime: new Date(audienceData.created_time),
+              metaUpdatedTime: new Date(audienceData.updated_time),
+            });
+            processedCount++;
+          } catch (error) {
+            console.error(`Error storing saved audience ${audienceData.id}:`, error);
+          }
+        }
+      }
+
+      console.log(`Synced ${processedCount} audiences for ad account ${adAccountId}`);
+      return processedCount;
+
+    } catch (error) {
+      console.error(`Error syncing audiences for account ${adAccountId}:`, error);
+      return processedCount;
+    }
+  }
+
+  /**
+   * Sync Lead Forms (NEW)
+   */
+  private async syncLeadForms(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
+    console.log(`Syncing lead forms for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      // Get business pages first to access lead forms
+      const adAccount = await storage.getMetaAdAccount(adAccountId);
+      if (!adAccount) return 0;
+
+      const businessAssets = await metaGraphAPI.getBusinessAssets(
+        accessToken, 
+        adAccount.businessAccountId, 
+        'owned_pages'
+      );
+
+      if (businessAssets.data) {
+        for (const page of businessAssets.data) {
+          try {
+            const leadFormsResponse = await metaGraphAPI.getLeadForms(accessToken, page.id);
+            
+            if (leadFormsResponse.data) {
+              for (const formData of leadFormsResponse.data) {
+                try {
+                  await storage.upsertLeadForm({
+                    id: formData.id,
+                    pageId: page.id,
+                    adAccountId,
+                    name: formData.name,
+                    questions: formData.questions,
+                    privacyPolicyUrl: formData.privacy_policy_url,
+                    followUpActionUrl: formData.follow_up_action_url,
+                    status: formData.status,
+                    leadsCount: formData.leads_count,
+                    metaCreatedTime: new Date(formData.created_time),
+                    metaUpdatedTime: new Date(formData.updated_time),
+                  });
+                  processedCount++;
+                } catch (error) {
+                  console.error(`Error storing lead form ${formData.id}:`, error);
+                }
+              }
+            }
+          } catch (error) {
+            console.error(`Error fetching lead forms for page ${page.id}:`, error);
+          }
+        }
+      }
+
+      console.log(`Synced ${processedCount} lead forms for ad account ${adAccountId}`);
+      return processedCount;
+
+    } catch (error) {
+      console.error(`Error syncing lead forms for account ${adAccountId}:`, error);
+      return processedCount;
+    }
+  }
+
+  /**
+   * Sync Business Assets (NEW)
+   */
+  private async syncBusinessAssets(userId: string, businessAccountId: string, accessToken: string): Promise<number> {
+    console.log(`Syncing business assets for business account ${businessAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      const assetTypes = ['owned_pages', 'owned_pixels', 'owned_product_catalogs'] as const;
+
+      for (const assetType of assetTypes) {
+        try {
+          const assetsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccountId, assetType);
+          
+          if (assetsResponse.data) {
+            for (const assetData of assetsResponse.data) {
+              try {
+                await storage.upsertBusinessAsset({
+                  id: `${assetType}_${assetData.id}`,
+                  businessAccountId,
+                  assetType: assetType.replace('owned_', ''),
+                  assetId: assetData.id,
+                  name: assetData.name,
+                  category: assetData.category,
+                  accessToken: assetData.access_token,
+                  instagramBusinessAccount: assetData.instagram_business_account,
+                  code: assetData.code,
+                  lastFiredTime: assetData.last_fired_time ? new Date(assetData.last_fired_time) : null,
+                  productCount: assetData.product_count,
+                  vertical: assetData.vertical,
+                  metadata: assetData,
+                  metaCreatedTime: assetData.created_time ? new Date(assetData.created_time) : null,
+                });
+                processedCount++;
+              } catch (error) {
+                console.error(`Error storing business asset ${assetData.id}:`, error);
+              }
+            }
+          }
+        } catch (error) {
+          console.error(`Error fetching ${assetType} for business ${businessAccountId}:`, error);
+        }
+      }
+
+      console.log(`Synced ${processedCount} business assets for business account ${businessAccountId}`);
+      return processedCount;
+
+    } catch (error) {
+      console.error(`Error syncing business assets for business ${businessAccountId}:`, error);
+      return processedCount;
+    }
+  }
+
+  /**
+   * Sync Enhanced Insights with Breakdowns (NEW)
+   */
+  private async syncEnhancedInsights(adAccountId: string, metaAdAccountId: string, accessToken: string, options: SyncOptions): Promise<number> {
+    console.log(`Syncing enhanced insights with breakdowns for ad account ${adAccountId}`);
+    
+    let processedCount = 0;
+
+    try {
+      // Get campaigns to fetch enhanced insights for
+      const campaigns = await storage.getCampaignsByAdAccount(adAccountId);
+      
+      const dateStart = options.dateStart || new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      const dateEnd = options.dateEnd || new Date().toISOString().split('T')[0];
+      
+      const breakdowns = ['age', 'gender', 'country', 'placement'];
+
+      for (const campaign of campaigns) {
+        try {
+          const enhancedInsightsResponse = await metaGraphAPI.getInsightsWithBreakdowns(
+            accessToken,
+            campaign.id,
+            'campaign',
+            { since: dateStart, until: dateEnd },
+            breakdowns
+          );
+
+          if (enhancedInsightsResponse.data) {
+            for (const insightData of enhancedInsightsResponse.data) {
+              try {
+                // Store main insight if not exists
+                await this.storeInsight(adAccountId, insightData);
+
+                // Store breakdown data for each breakdown type
+                for (const breakdownType of breakdowns) {
+                  if (insightData[breakdownType]) {
+                    await storage.upsertInsightBreakdown({
+                      insightId: `${insightData.campaign_id || insightData.adset_id || insightData.ad_id}_${insightData.date_start}`,
+                      breakdownType,
+                      breakdownValue: insightData[breakdownType],
+                      impressions: parseInt(insightData.impressions) || 0,
+                      clicks: parseInt(insightData.clicks) || 0,
+                      spend: parseFloat(insightData.spend) || 0,
+                      reach: parseInt(insightData.reach) || 0,
+                      frequency: parseFloat(insightData.frequency) || 0,
+                      cpc: parseFloat(insightData.cpc) || 0,
+                      cpm: parseFloat(insightData.cpm) || 0,
+                      ctr: parseFloat(insightData.ctr) || 0,
+                      conversions: parseFloat(insightData.conversions) || 0,
+                      publisherPlatform: insightData.publisher_platform,
+                      platformPosition: insightData.platform_position,
+                      impressionDevice: insightData.impression_device,
+                    });
+                    processedCount++;
+                  }
+                }
+              } catch (error) {
+                console.error(`Error storing enhanced insight for campaign ${campaign.id}:`, error);
+              }
+            }
+          }
+        } catch (error) {
+          console.error(`Error fetching enhanced insights for campaign ${campaign.id}:`, error);
+        }
+      }
+
+      console.log(`Synced ${processedCount} enhanced insight breakdowns for ad account ${adAccountId}`);
+      return processedCount;
+
+    } catch (error) {
+      console.error(`Error syncing enhanced insights for account ${adAccountId}:`, error);
+      return processedCount;
     }
   }
 
