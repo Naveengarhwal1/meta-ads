@@ -1,0 +1,52 @@
+Error fetching owned_pixels for business 832a522d-1d94-4e42-912f-191ac8f10223: MetaGraphAPIError: Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api
+    at <anonymous> (/home/runner/workspace/server/services/metaGraphApi.ts:65:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Axios.request (file:///home/runner/workspace/node_modules/axios/lib/core/Axios.js:40:14)
+    at async MetaGraphAPI.makeRequest (/home/runner/workspace/server/services/metaGraphApi.ts:101:24)
+    at async ETLPipeline.syncBusinessAssets (/home/runner/workspace/server/services/etlPipeline.ts:309:34)
+    at async ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:111:38) {
+  errorData: {
+    message: "Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+    type: 'GraphMethodException',
+    code: 100,
+    error_subcode: 33,
+    fbtrace_id: 'AwkP-808CHZyoSRn37RuP_r'
+  }
+}
+Meta API Request: GET 832a522d-1d94-4e42-912f-191ac8f10223/owned_product_catalogs
+Meta Graph API Error: {
+  message: "Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+  type: 'GraphMethodException',
+  code: 100,
+  error_subcode: 33,
+  fbtrace_id: 'AQo8AfqaTmrdFmOwckHWrLu'
+}
+Meta API request failed for 832a522d-1d94-4e42-912f-191ac8f10223/owned_product_catalogs: MetaGraphAPIError: Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api
+    at <anonymous> (/home/runner/workspace/server/services/metaGraphApi.ts:65:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Axios.request (file:///home/runner/workspace/node_modules/axios/lib/core/Axios.js:40:14)
+    at async MetaGraphAPI.makeRequest (/home/runner/workspace/server/services/metaGraphApi.ts:101:24)
+    at async ETLPipeline.syncBusinessAssets (/home/runner/workspace/server/services/etlPipeline.ts:309:34)
+    at async ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:111:38) {
+  errorData: {
+    message: "Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+    type: 'GraphMethodException',
+    code: 100,
+    error_subcode: 33,
+    fbtrace_id: 'AQo8AfqaTmrdFmOwckHWrLu'
+  }
+}
+Error fetching owned_product_catalogs for business 832a522d-1d94-4e42-912f-191ac8f10223: MetaGraphAPIError: Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api
+    at <anonymous> (/home/runner/workspace/server/services/metaGraphApi.ts:65:17)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async Axios.request (file:///home/runner/workspace/node_modules/axios/lib/core/Axios.js:40:14)
+    at async MetaGraphAPI.makeRequest (/home/runner/workspace/server/services/metaGraphApi.ts:101:24)
+    at async ETLPipeline.syncBusinessAssets (/home/runner/workspace/server/services/etlPipeline.ts:309:34)
+    at async ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:111:38) {
+  errorData: {
+    message: "Unsupported get request. Object with ID '832a522d-1d94-4e42-912f-191ac8f10223' does not exist, cannot be loaded due to missing permissions, or does not support this operation. Please read the Graph API documentation at https://developers.facebook.com/docs/graph-api",
+    type: 'GraphMethodException',
+    code: 100,
+    error_subcode: 33,
+    fbtrace_id: 'AQo8AfqaTmrdFmOwckHWrLu'
+  }

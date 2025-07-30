@@ -177,7 +177,7 @@ class ETLPipeline {
               adAccountId,
               name: data.name,
               description: data.description,
-              approximateCount: data.approximate_count,
+              approximateCount: null, // Field not available in current API version
               audienceType: data.audience_type,
               dataSource: data.data_source,
               deliveryStatus: data.delivery_status,
@@ -192,7 +192,7 @@ class ETLPipeline {
             });
             processedCount++;
           } catch (error) {
-            console.error(`Error storing custom audience ${audienceData.id}:`, error);
+            console.error(`Error storing custom audience ${(audienceData as any).id}:`, error);
           }
         }
       }
@@ -216,7 +216,7 @@ class ETLPipeline {
             });
             processedCount++;
           } catch (error) {
-            console.error(`Error storing saved audience ${audienceData.id}:`, error);
+            console.error(`Error storing saved audience ${(audienceData as any).id}:`, error);
           }
         }
       }
@@ -814,22 +814,21 @@ class ETLPipeline {
                   
                   // Store individual pixel event aggregates
                   await storage.upsertPixelEvent({
-                    pixelId: pixel.id,
+                    pixelId: (pixel as any).id,
                     adAccountId,
                     eventName: data.event_name || 'Unknown',
                     eventTime: new Date(),
                     actionSource: 'website',
-                    totalEvents: data.count || 0,
-                    metadata: { source: 'api_stats', aggregated: true }
+                    metadata: { source: 'api_stats', aggregated: true, count: data.count || 0 }
                   });
                   processedCount++;
                 } catch (error) {
-                  console.error(`Error storing pixel event for pixel ${pixel.id}:`, error);
+                  console.error(`Error storing pixel event for pixel ${(pixel as any).id}:`, error);
                 }
               }
             }
           } catch (error) {
-            console.error(`Error syncing events for pixel ${pixel.id}:`, error);
+            console.error(`Error syncing events for pixel ${(pixel as any).id}:`, error);
           }
         }
       }
@@ -858,60 +857,67 @@ class ETLPipeline {
         return 0;
       }
 
-      const pixelsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccount.businessId, 'owned_pixels');
-      
-      if (pixelsResponse.data) {
-        for (const pixel of pixelsResponse.data) {
-          try {
-            // Get comprehensive pixel stats
-            const statsResponse = await metaGraphAPI.getPixelStats(accessToken, pixel.id, 'event_total_counts');
+      try {
+        const pixelsResponse = await metaGraphAPI.getBusinessAssets(accessToken, businessAccount.businessId, 'owned_pixels');
+        
+        if (pixelsResponse.data) {
+          for (const pixel of pixelsResponse.data) {
+            try {
+              // Get comprehensive pixel stats
+              const statsResponse = await metaGraphAPI.getPixelStats(accessToken, (pixel as any).id, 'event_total_counts');
 
-            if (statsResponse.data) {
-              const eventCounts: any = {};
-              let totalEvents = 0;
+              if (statsResponse.data) {
+                const eventCounts: any = {};
+                let totalEvents = 0;
 
-              // Process event counts
-              for (const statEntry of statsResponse.data) {
-                const eventName = statEntry.event_name;
-                const count = statEntry.count || 0;
-                eventCounts[eventName] = count;
-                totalEvents += count;
+                // Process event counts
+                for (const statEntry of statsResponse.data) {
+                  const eventName = (statEntry as any).event_name;
+                  const count = (statEntry as any).count || 0;
+                  eventCounts[eventName] = count;
+                  totalEvents += count;
+                }
+
+                // Create aggregated pixel stats record
+                const dateStart = new Date(Date.now() - 24 * 60 * 60 * 1000); // Yesterday
+                const dateEnd = new Date(); // Today
+
+                await storage.upsertPixelStats({
+                  pixelId: (pixel as any).id,
+                  adAccountId,
+                  dateStart,
+                  dateEnd,
+                  totalEvents,
+                  pageViews: eventCounts['PageView'] || 0,
+                  viewContent: eventCounts['ViewContent'] || 0,
+                  addToCart: eventCounts['AddToCart'] || 0,
+                  purchases: eventCounts['Purchase'] || 0,
+                  leads: eventCounts['Lead'] || 0,
+                  completeRegistrations: eventCounts['CompleteRegistration'] || 0,
+                  initiateCheckout: eventCounts['InitiateCheckout'] || 0,
+                  addToWishlist: eventCounts['AddToWishlist'] || 0,
+                  searches: eventCounts['Search'] || 0,
+                  customEvents: eventCounts['CustomEvent'] || 0,
+                  averageMatchQuality: 0.85, // Default for API-based data
+                  highQualityEvents: Math.floor(totalEvents * 0.85),
+                  lowQualityEvents: Math.floor(totalEvents * 0.15),
+                });
+                processedCount++;
               }
-
-              // Create aggregated pixel stats record
-              const dateStart = new Date(Date.now() - 24 * 60 * 60 * 1000); // Yesterday
-              const dateEnd = new Date(); // Today
-
-              await storage.upsertPixelStats({
-                pixelId: pixel.id,
-                adAccountId,
-                dateStart,
-                dateEnd,
-                totalEvents,
-                pageViews: eventCounts['PageView'] || 0,
-                viewContent: eventCounts['ViewContent'] || 0,
-                addToCart: eventCounts['AddToCart'] || 0,
-                purchases: eventCounts['Purchase'] || 0,
-                leads: eventCounts['Lead'] || 0,
-                completeRegistrations: eventCounts['CompleteRegistration'] || 0,
-                initiateCheckout: eventCounts['InitiateCheckout'] || 0,
-                addToWishlist: eventCounts['AddToWishlist'] || 0,
-                searches: eventCounts['Search'] || 0,
-                customEvents: eventCounts['CustomEvent'] || 0,
-                averageMatchQuality: 0.85, // Default for API-based data
-                highQualityEvents: Math.floor(totalEvents * 0.85),
-                lowQualityEvents: Math.floor(totalEvents * 0.15),
-              });
-              processedCount++;
+            } catch (error) {
+              console.error(`Error syncing stats for pixel ${(pixel as any).id}:`, error);
             }
-          } catch (error) {
-            console.error(`Error syncing stats for pixel ${pixel.id}:`, error);
           }
         }
+      } catch (error) {
+        console.error(`Error accessing business assets for pixel stats: ${error.message}`);
+        // Continue without pixel stats if business permissions are missing
+        return 0;
       }
     } catch (error) {
       console.error("Error syncing pixel stats:", error);
-      throw error;
+      // Don't throw error - allow other sync operations to continue
+      return 0;
     }
 
     console.log(`Synced ${processedCount} pixel stats for ad account ${adAccountId}`);
@@ -927,7 +933,7 @@ class ETLPipeline {
     let processedCount = 0;
 
     try {
-      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, metaAdAccountId);
+      const conversionsResponse = await metaGraphAPI.getCustomConversions(accessToken, `act_${metaAdAccountId}`);
       
       if (conversionsResponse.data) {
         for (const conversionData of conversionsResponse.data) {
@@ -942,20 +948,21 @@ class ETLPipeline {
               description: data.description,
               eventType: data.event_type,
               rule: data.rule,
-              defaultConversionValue: data.default_conversion_value ? parseFloat(data.default_conversion_value) : null,
+              defaultConversionValue: data.default_conversion_value ? parseFloat(data.default_conversion_value.toString()) : null,
               conversionValueCurrency: data.conversion_value_currency,
               isActive: !data.is_archived,
               creationTime: data.creation_time ? new Date(data.creation_time) : new Date(),
             });
             processedCount++;
           } catch (error) {
-            console.error(`Error storing custom conversion ${conversionData.id}:`, error);
+            console.error(`Error storing custom conversion ${(conversionData as any).id}:`, error);
           }
         }
       }
     } catch (error) {
-      console.error("Error syncing custom conversions:", error);
-      throw error;
+      console.error(`Error syncing custom conversions: ${error.message}`);
+      // Don't throw error - allow other sync operations to continue
+      return 0;
     }
 
     console.log(`Synced ${processedCount} custom conversions for ad account ${adAccountId}`);

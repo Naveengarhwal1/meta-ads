@@ -831,7 +831,7 @@ export class DatabaseStorage implements IStorage {
       .insert(pixelStats)
       .values(data)
       .onConflictDoUpdate({
-        target: [pixelStats.pixelId, pixelStats.dateStart],
+        target: pixelStats.id,
         set: {
           ...data,
           createdAt: new Date(),

@@ -274,7 +274,7 @@ export class MetaGraphAPI {
   ) {
     const endpoint = `${adAccountId}/customaudiences`;
     const params: Record<string, any> = {
-      fields: "id,name,description,approximate_count,audience_type,data_source,delivery_status,operation_status,permission_for_actions,pixel_id,retention_days,rule,subtype,created_time,updated_time",
+      fields: "id,name,description,audience_type,data_source,delivery_status,operation_status,permission_for_actions,pixel_id,retention_days,rule,subtype,created_time,updated_time",
       limit,
     };
 
@@ -416,7 +416,7 @@ export class MetaGraphAPI {
     adAccountId: string,
     limit: number = 100
   ) {
-    const endpoint = `act_${adAccountId}/custom_conversions`;
+    const endpoint = `${adAccountId}/customconversions`;
     const fields = "id,name,description,pixel_id,event_type,rule,default_conversion_value,creation_time,is_archived";
     const params = { fields, limit };
     return this.makeRequest(endpoint, accessToken, params);
