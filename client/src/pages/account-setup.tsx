@@ -100,7 +100,7 @@ export default function AccountSetup() {
     enabled: !!selectedAdAccountId,
   });
 
-  const availableMetrics = availableMetricsData?.metrics || [];
+  const availableMetrics = availableMetricsData || [];
 
   // Account settings form
   const settingsForm = useForm<AccountSettingsForm>({
