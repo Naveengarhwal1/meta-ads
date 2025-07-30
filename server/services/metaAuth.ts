@@ -11,7 +11,7 @@ const authStates = new Map<string, MetaAuthState>();
 
 const META_APP_ID = process.env.META_APP_ID || process.env.FACEBOOK_APP_ID;
 const META_APP_SECRET = process.env.META_APP_SECRET || process.env.FACEBOOK_APP_SECRET;
-const META_REDIRECT_URI = process.env.META_REDIRECT_URI || `${process.env.REPLIT_DOMAINS?.split(',')[0] || 'localhost:5000'}/api/meta/callback`;
+const META_REDIRECT_URI = process.env.META_REDIRECT_URI || `https://${process.env.REPLIT_DOMAINS?.split(',')[0] || 'localhost:5000'}/api/meta/callback`;
 
 export async function initializeMetaAuth(): Promise<void> {
   if (!META_APP_ID || !META_APP_SECRET) {
