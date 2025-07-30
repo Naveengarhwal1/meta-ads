@@ -1,5 +1,4 @@
 import { storage } from "../storage";
-import { mcpClient } from "./mcpClient";
 import { getValidAccessToken } from "./metaAuth";
 import { mastraAgent } from "./mastraAgent";
 import type { 
@@ -133,8 +132,18 @@ class ETLPipeline {
     console.log(`Syncing campaigns for ad account ${adAccountId}`);
     
     try {
-      // Get campaigns from Meta API via MCP
-      const campaigns = await mcpClient.getCampaigns(accessToken, metaAdAccountId);
+      // Get campaigns directly from Meta Graph API
+      const response = await fetch(
+        `https://graph.facebook.com/v21.0/${metaAdAccountId}/campaigns?fields=id,name,objective,status,buying_type,daily_budget,lifetime_budget,start_time,stop_time,created_time,updated_time&access_token=${accessToken}&limit=500`
+      );
+      
+      if (!response.ok) {
+        const error = await response.text();
+        throw new Error(`Failed to fetch campaigns: ${error}`);
+      }
+      
+      const data = await response.json();
+      const campaigns = data.data || [];
       
       let processedCount = 0;
       
