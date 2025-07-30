@@ -1,0 +1,29 @@
+yncing campaigns for ad account e4a80613-257e-4d7d-93d4-e8b542b08c1e
+Error syncing campaigns for ad account e4a80613-257e-4d7d-93d4-e8b542b08c1e: Error: MCP client not initialized
+    at MCPClient.makeRequest (/home/runner/workspace/server/services/mcpClient.ts:157:13)
+    at MCPClient.getCampaigns (/home/runner/workspace/server/services/mcpClient.ts:184:23)
+    at ETLPipeline.syncCampaigns (/home/runner/workspace/server/services/etlPipeline.ts:137:41)
+    at ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:77:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+Sync job cad69dbb-3047-4fc5-abab-4814c2506eb6 failed: Error: MCP client not initialized
+    at MCPClient.makeRequest (/home/runner/workspace/server/services/mcpClient.ts:157:13)
+    at MCPClient.getCampaigns (/home/runner/workspace/server/services/mcpClient.ts:184:23)
+    at ETLPipeline.syncCampaigns (/home/runner/workspace/server/services/etlPipeline.ts:137:41)
+    at ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:77:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+1:49:59 AM [express] GET /api/meta/ad-accounts 304 in 877ms :: [{"id":"e4a80613-257e-4d7d-93d4-e8b54…
+1:51:12 AM [express] POST /api/meta/ad-accounts/e4a80613-257e-4d7d-93d4-e8b542b08c1e/sync 200 in 210…
+Syncing campaigns for ad account e4a80613-257e-4d7d-93d4-e8b542b08c1e
+Error syncing campaigns for ad account e4a80613-257e-4d7d-93d4-e8b542b08c1e: Error: MCP client not initialized
+    at MCPClient.makeRequest (/home/runner/workspace/server/services/mcpClient.ts:157:13)
+    at MCPClient.getCampaigns (/home/runner/workspace/server/services/mcpClient.ts:184:23)
+    at ETLPipeline.syncCampaigns (/home/runner/workspace/server/services/etlPipeline.ts:137:41)
+    at ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:77:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+Sync job a440dff0-bcfe-475a-9f7d-418d5ab029be failed: Error: MCP client not initialized
+    at MCPClient.makeRequest (/home/runner/workspace/server/services/mcpClient.ts:157:13)
+    at MCPClient.getCampaigns (/home/runner/workspace/server/services/mcpClient.ts:184:23)
+    at ETLPipeline.syncCampaigns (/home/runner/workspace/server/services/etlPipeline.ts:137:41)
+    at ETLPipeline.runSync (/home/runner/workspace/server/services/etlPipeline.ts:77:41)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+1:51:13 AM [express] GET /api/meta/ad-accounts 304 in 432ms :: [{"id":"e4a80613-257e-4d7d-93d4-e8b54…
