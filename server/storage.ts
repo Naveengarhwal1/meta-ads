@@ -145,6 +145,19 @@ export interface IStorage {
     avgCtr: number;
     avgRoas: number;
   }[]>;
+
+  // Additional missing methods for complete coverage
+  upsertCustomAudience(audience: InsertCustomAudience): Promise<CustomAudience>;
+  upsertSavedAudience(audience: InsertSavedAudience): Promise<SavedAudience>;
+  upsertLeadForm(form: InsertLeadForm): Promise<LeadForm>;
+  upsertBusinessAsset(asset: InsertBusinessAsset): Promise<BusinessAsset>;
+  
+  // Pixel Events operations (NEW) - INSERT-only for individual events
+  insertPixelEvent(data: InsertPixelEvent): Promise<PixelEvent>;
+  getPixelEventsByPixel(pixelId: string): Promise<PixelEvent[]>;
+  
+  // Business account helper methods
+  getBusinessAccountByAdAccount(adAccountId: string): Promise<MetaBusinessAccount | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -484,11 +497,36 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Ad Insights operations
+  // Fixed: Use proper composite key upsert for insights (handles 28-day attribution windows)
   async upsertAdInsight(insight: InsertAdInsight): Promise<AdInsight> {
     const [upserted] = await db
       .insert(adInsights)
       .values(insight)
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [adInsights.adId, adInsights.dateStart, adInsights.dateStop],
+        set: {
+          // Update all metrics - insights can change due to attribution windows
+          impressions: insight.impressions,
+          clicks: insight.clicks,
+          reach: insight.reach,
+          frequency: insight.frequency,
+          spend: insight.spend,
+          cpc: insight.cpc,
+          cpm: insight.cpm,
+          ctr: insight.ctr,
+          cpp: insight.cpp,
+          conversions: insight.conversions,
+          conversionValue: insight.conversionValue,
+          costPerConversion: insight.costPerConversion,
+          roas: insight.roas,
+          uniqueClicks: insight.uniqueClicks,
+          videoViews: insight.videoViews,
+          video25PercentViews: insight.video25PercentViews,
+          video50PercentViews: insight.video50PercentViews,
+          video75PercentViews: insight.video75PercentViews,
+          video100PercentViews: insight.video100PercentViews,
+        },
+      })
       .returning();
     return upserted;
   }
@@ -545,11 +583,25 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Ad Actions operations
+  // Fixed: Use proper composite key upsert for actions (attribution updates)
   async upsertAdAction(action: InsertAdAction): Promise<AdAction> {
     const [upserted] = await db
       .insert(adActions)
       .values(action)
-      .onConflictDoNothing()
+      .onConflictDoUpdate({
+        target: [adActions.insightId, adActions.actionType],
+        set: {
+          // Update action metrics - can change due to attribution windows
+          value: action.value,
+          count: action.count,
+          attribution1dClick: action.attribution1dClick,
+          attribution7dClick: action.attribution7dClick,
+          attribution28dClick: action.attribution28dClick,
+          attribution1dView: action.attribution1dView,
+          attribution7dView: action.attribution7dView,
+          attribution28dView: action.attribution28dView,
+        },
+      })
       .returning();
     return upserted;
   }
@@ -806,19 +858,28 @@ export class DatabaseStorage implements IStorage {
   }
 
   // Pixel Events operations (NEW)
-  async upsertPixelEvent(data: InsertPixelEvent): Promise<PixelEvent> {
-    const [event] = await db
-      .insert(pixelEvents)
-      .values(data)
-      .onConflictDoUpdate({
-        target: [pixelEvents.pixelId, pixelEvents.eventId],
-        set: {
-          ...data,
-          createdAt: new Date(),
-        },
-      })
-      .returning();
-    return event;
+  // Fixed: Use INSERT-only for pixel events (individual events should never be updated)
+  async insertPixelEvent(data: InsertPixelEvent): Promise<PixelEvent> {
+    try {
+      const [event] = await db
+        .insert(pixelEvents)
+        .values(data)
+        .returning();
+      return event;
+    } catch (error) {
+      // Handle duplicate eventId gracefully (deduplication)
+      if (error instanceof Error && error.message.includes('duplicate')) {
+        console.log(`Duplicate pixel event ${data.eventId} - skipping insert`);
+        // Return existing event if possible
+        const [existing] = await db
+          .select()
+          .from(pixelEvents)
+          .where(eq(pixelEvents.eventId, data.eventId || ''))
+          .limit(1);
+        if (existing) return existing;
+      }
+      throw error;
+    }
   }
 
   async getPixelEventsByPixel(pixelId: string): Promise<PixelEvent[]> {

@@ -771,7 +771,7 @@ class ETLPipeline {
                   const data = eventStat as any;
                   
                   // Store individual pixel event aggregates
-                  await storage.upsertPixelEvent({
+                  await storage.insertPixelEvent({
                     pixelId: (pixel as any).id,
                     adAccountId,
                     eventName: data.event_name || 'Unknown',
