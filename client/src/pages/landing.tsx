@@ -179,16 +179,38 @@ export default function Landing() {
       {/* Footer */}
       <footer className="border-t bg-white mt-16">
         <div className="container mx-auto px-4 py-8">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
             <div className="flex items-center space-x-3">
               <div className="w-6 h-6 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
                 <Zap className="h-4 w-4 text-white" />
               </div>
               <span className="font-semibold text-gray-900">Meta Ads Copilot</span>
             </div>
-            <p className="text-gray-600 text-sm">
-              © 2025 Meta Ads Copilot. Built for performance marketers.
-            </p>
+            <div className="flex flex-col sm:flex-row items-center gap-4 text-sm">
+              <p className="text-gray-600">
+                © 2025 Meta Ads Copilot. Built for performance marketers.
+              </p>
+              <div className="flex gap-4">
+                <a 
+                  href="/privacy-policy"
+                  className="text-gray-600 hover:text-gray-900 transition-colors"
+                >
+                  Privacy Policy
+                </a>
+                <a 
+                  href="/terms-of-service"
+                  className="text-gray-600 hover:text-gray-900 transition-colors"
+                >
+                  Terms of Service
+                </a>
+                <a 
+                  href="mailto:support@metaadscopilot.com"
+                  className="text-gray-600 hover:text-gray-900 transition-colors"
+                >
+                  Contact
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </footer>

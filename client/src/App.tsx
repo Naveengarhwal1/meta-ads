@@ -10,6 +10,8 @@ import Dashboard from "@/pages/dashboard";
 import MetaOAuth from "@/pages/meta-oauth";
 import AdAccounts from "@/pages/ad-accounts";
 import NotFound from "@/pages/not-found";
+import PrivacyPolicy from "@/pages/privacy-policy";
+import TermsOfService from "@/pages/terms-of-service";
 
 function Router() {
   const { isAuthenticated, isLoading } = useAuth();
@@ -18,12 +20,18 @@ function Router() {
     <AppLayout>
       <Switch>
         {isLoading || !isAuthenticated ? (
-          <Route path="/" component={Landing} />
+          <>
+            <Route path="/" component={Landing} />
+            <Route path="/privacy-policy" component={PrivacyPolicy} />
+            <Route path="/terms-of-service" component={TermsOfService} />
+          </>
         ) : (
           <>
             <Route path="/" component={Dashboard} />
             <Route path="/meta-oauth" component={MetaOAuth} />
             <Route path="/ad-accounts" component={AdAccounts} />
+            <Route path="/privacy-policy" component={PrivacyPolicy} />
+            <Route path="/terms-of-service" component={TermsOfService} />
           </>
         )}
         <Route component={NotFound} />
