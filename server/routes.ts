@@ -379,7 +379,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
       try {
         // Make a sample insights request to see what fields are available
         const metaGraphAPI = new MetaGraphAPI();
-        const sampleInsights = await metaGraphAPI.getInsights(adAccount.externalId, 'yesterday', 'yesterday');
+        const sampleInsights = await metaGraphAPI.getInsights(
+          businessAccount.accessToken,
+          adAccount.externalId,
+          'account',
+          'yesterday',
+          undefined,
+          1
+        );
 
         // Extract available metrics from the insights API response structure
         const availableMetrics = [
