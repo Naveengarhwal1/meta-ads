@@ -354,6 +354,97 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Available Metrics routes - Dynamic metrics from Meta API
+  app.get('/api/available-metrics/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get ad account details to get access token
+      const adAccount = await storage.getMetaAdAccountById(adAccountId);
+      if (!adAccount) {
+        return res.status(404).json({ message: "Ad account not found" });
+      }
+
+      // Get Meta business account for access token
+      const businessAccount = await storage.getMetaBusinessAccountById(adAccount.businessAccountId);
+      if (!businessAccount) {
+        return res.status(404).json({ message: "Business account not found" });
+      }
+
+      // Try to get insights to determine available metrics
+      try {
+        // Make a sample insights request to see what fields are available
+        const sampleInsights = await metaGraphAPI.getInsights(
+          businessAccount.accessToken,
+          adAccount.accountId,
+          'account',
+          'last_7d',
+          undefined,
+          1 // Just get 1 record to see structure
+        );
+
+        // Extract available metrics from the insights API response structure
+        const availableMetrics = [
+          { id: "impressions", label: "Impressions", category: "Reach", type: "number" },
+          { id: "clicks", label: "Clicks", category: "Engagement", type: "number" },
+          { id: "spend", label: "Spend", category: "Investment", type: "currency" },
+          { id: "cpc", label: "CPC", category: "Efficiency", type: "currency" },
+          { id: "cpm", label: "CPM", category: "Efficiency", type: "currency" },
+          { id: "ctr", label: "CTR", category: "Efficiency", type: "percentage" },
+          { id: "reach", label: "Reach", category: "Reach", type: "number" },
+          { id: "frequency", label: "Frequency", category: "Reach", type: "number" },
+          { id: "conversions", label: "Conversions", category: "Results", type: "number" },
+          { id: "unique_clicks", label: "Unique Clicks", category: "Engagement", type: "number" },
+          { id: "cost_per_action_type", label: "Cost per Action", category: "Efficiency", type: "currency" },
+        ];
+
+        // If we have actual insights data, we could extend this to include custom action types
+        if (sampleInsights.data && sampleInsights.data.length > 0) {
+          const insight = sampleInsights.data[0] as any;
+          if (insight.actions) {
+            // Add action-based metrics dynamically
+            insight.actions.forEach((action: any) => {
+              availableMetrics.push({
+                id: `action_${action.action_type}`,
+                label: `${action.action_type.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}`,
+                category: "Actions",
+                type: "number"
+              });
+            });
+          }
+        }
+
+        res.json({ metrics: availableMetrics });
+      } catch (insightsError) {
+        console.error("Error fetching sample insights:", insightsError);
+        // Return basic metrics if insights request fails
+        const basicMetrics = [
+          { id: "impressions", label: "Impressions", category: "Reach", type: "number" },
+          { id: "clicks", label: "Clicks", category: "Engagement", type: "number" },
+          { id: "spend", label: "Spend", category: "Investment", type: "currency" },
+          { id: "cpc", label: "CPC", category: "Efficiency", type: "currency" },
+          { id: "cpm", label: "CPM", category: "Efficiency", type: "currency" },
+          { id: "ctr", label: "CTR", category: "Efficiency", type: "percentage" },
+          { id: "reach", label: "Reach", category: "Reach", type: "number" },
+          { id: "frequency", label: "Frequency", category: "Reach", type: "number" },
+          { id: "conversions", label: "Conversions", category: "Results", type: "number" },
+        ];
+        res.json({ metrics: basicMetrics });
+      }
+    } catch (error) {
+      console.error("Error fetching available metrics:", error);
+      res.status(500).json({ message: "Failed to fetch available metrics" });
+    }
+  });
+
   // Custom Metrics routes
   app.get('/api/custom-metrics/:adAccountId', isAuthenticated, async (req: any, res) => {
     try {

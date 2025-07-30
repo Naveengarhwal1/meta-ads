@@ -55,21 +55,7 @@ const customMetricSchema = z.object({
 type AccountSettingsForm = z.infer<typeof accountSettingsSchema>;
 type CustomMetricForm = z.infer<typeof customMetricSchema>;
 
-// Available metrics for selection
-const AVAILABLE_METRICS = [
-  { id: "impressions", label: "Impressions", category: "Reach" },
-  { id: "clicks", label: "Clicks", category: "Engagement" },
-  { id: "ctr", label: "CTR", category: "Efficiency" },
-  { id: "spend", label: "Spend", category: "Investment" },
-  { id: "conversions", label: "Conversions", category: "Results" },
-  { id: "cpc", label: "CPC", category: "Efficiency" },
-  { id: "cpm", label: "CPM", category: "Efficiency" },
-  { id: "reach", label: "Reach", category: "Reach" },
-  { id: "frequency", label: "Frequency", category: "Reach" },
-  { id: "unique_clicks", label: "Unique Clicks", category: "Engagement" },
-  { id: "cost_per_conversion", label: "Cost per Conversion", category: "Efficiency" },
-  { id: "conversion_rate", label: "Conversion Rate", category: "Results" },
-];
+// Available metrics will be fetched dynamically from the API
 
 const FOCUS_AREAS = [
   "Creative optimization",
@@ -102,11 +88,19 @@ export default function AccountSetup() {
     enabled: !!selectedAdAccountId,
   });
 
+  // Fetch available metrics dynamically from Meta API
+  const { data: availableMetricsData, isLoading: availableMetricsLoading } = useQuery({
+    queryKey: [`/api/available-metrics/${selectedAdAccountId}`],
+    enabled: !!selectedAdAccountId,
+  });
+
   // Fetch custom metrics
   const { data: customMetrics = [], isLoading: metricsLoading } = useQuery({
     queryKey: [`/api/custom-metrics/${selectedAdAccountId}`],
     enabled: !!selectedAdAccountId,
   });
+
+  const availableMetrics = availableMetricsData?.metrics || [];
 
   // Account settings form
   const settingsForm = useForm<AccountSettingsForm>({
@@ -610,9 +604,15 @@ export default function AccountSetup() {
                     render={({ field }) => (
                       <FormItem>
                         <FormLabel>Select Default Metrics</FormLabel>
-                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                          {AVAILABLE_METRICS.map((metric) => (
-                            <div key={metric.id} className="flex items-center space-x-2">
+                        {availableMetricsLoading ? (
+                          <div className="flex items-center space-x-2">
+                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                            <span className="text-sm text-muted-foreground">Loading available metrics...</span>
+                          </div>
+                        ) : (
+                          <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
+                            {availableMetrics.map((metric: any) => (
+                              <div key={metric.id} className="flex items-center space-x-2">
                               <Checkbox
                                 id={metric.id}
                                 checked={field.value?.includes(metric.id)}
@@ -628,12 +628,13 @@ export default function AccountSetup() {
                               <Label htmlFor={metric.id} className="text-sm">
                                 {metric.label}
                               </Label>
-                              <Badge variant="secondary" className="text-xs">
-                                {metric.category}
-                              </Badge>
-                            </div>
-                          ))}
-                        </div>
+                                <Badge variant="secondary" className="text-xs">
+                                  {metric.category}
+                                </Badge>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                         <FormMessage />
                       </FormItem>
                     )}
@@ -644,7 +645,7 @@ export default function AccountSetup() {
                       <h4 className="font-medium mb-3">Selected Metrics Preview:</h4>
                       <div className="flex flex-wrap gap-2">
                         {selectedMetrics.map((metricId) => {
-                          const metric = AVAILABLE_METRICS.find(m => m.id === metricId);
+                          const metric = availableMetrics.find((m: any) => m.id === metricId);
                           return metric ? (
                             <Badge key={metric.id} variant="default">
                               {metric.label}
