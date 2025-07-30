@@ -100,7 +100,7 @@ export default function AccountSetup() {
     enabled: !!selectedAdAccountId,
   });
 
-  const availableMetrics = availableMetricsData || [];
+  const availableMetrics = Array.isArray(availableMetricsData) ? availableMetricsData : [];
 
   // Account settings form
   const settingsForm = useForm<AccountSettingsForm>({
@@ -726,11 +726,11 @@ export default function AccountSetup() {
                                         </SelectTrigger>
                                       </FormControl>
                                       <SelectContent>
-                                        <SelectItem value="conversions">Conversions</SelectItem>
-                                        <SelectItem value="clicks">Clicks</SelectItem>
-                                        <SelectItem value="impressions">Impressions</SelectItem>
-                                        <SelectItem value="spend">Spend</SelectItem>
-                                        <SelectItem value="reach">Reach</SelectItem>
+                                        {availableMetrics.map((metric: any) => (
+                                          <SelectItem key={metric.id} value={metric.id}>
+                                            {metric.label}
+                                          </SelectItem>
+                                        ))}
                                       </SelectContent>
                                     </Select>
                                     <FormMessage />
@@ -751,11 +751,11 @@ export default function AccountSetup() {
                                         </SelectTrigger>
                                       </FormControl>
                                       <SelectContent>
-                                        <SelectItem value="clicks">Clicks</SelectItem>
-                                        <SelectItem value="impressions">Impressions</SelectItem>
-                                        <SelectItem value="spend">Spend</SelectItem>
-                                        <SelectItem value="reach">Reach</SelectItem>
-                                        <SelectItem value="conversions">Conversions</SelectItem>
+                                        {availableMetrics.map((metric: any) => (
+                                          <SelectItem key={metric.id} value={metric.id}>
+                                            {metric.label}
+                                          </SelectItem>
+                                        ))}
                                       </SelectContent>
                                     </Select>
                                     <FormMessage />
