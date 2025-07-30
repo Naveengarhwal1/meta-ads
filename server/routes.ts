@@ -6,6 +6,7 @@ import { initializeMetaAuth, getMetaAuthUrl, handleMetaCallback } from "./servic
 import { mcpClient } from "./services/mcpClient";
 import { etlPipeline } from "./services/etlPipeline";
 import { mastraAgent } from "./services/mastraAgent";
+import { MetaGraphAPI } from "./services/metaGraphApi";
 import { z } from "zod";
 import { insertMetaAdAccountSchema } from "@shared/schema";
 
@@ -377,14 +378,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Try to get insights to determine available metrics
       try {
         // Make a sample insights request to see what fields are available
-        const sampleInsights = await metaGraphAPI.getInsights(
-          businessAccount.accessToken,
-          adAccount.accountId,
-          'account',
-          'last_7d',
-          undefined,
-          1 // Just get 1 record to see structure
-        );
+        const metaGraphAPI = new MetaGraphAPI();
+        const sampleInsights = await metaGraphAPI.getInsights(adAccount.externalId, 'yesterday', 'yesterday');
 
         // Extract available metrics from the insights API response structure
         const availableMetrics = [

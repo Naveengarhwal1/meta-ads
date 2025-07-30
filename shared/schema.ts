@@ -594,7 +594,6 @@ export const insertSyncJobSchema = createInsertSchema(syncJobs).omit({
 // Account setup and AI customization tables
 export const accountSettings = pgTable("account_settings", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
   
   // Company and business information
@@ -619,14 +618,12 @@ export const accountSettings = pgTable("account_settings", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
-  index("idx_account_settings_user").on(table.userId),
   index("idx_account_settings_ad_account").on(table.adAccountId),
-  unique("unique_user_ad_account_settings").on(table.userId, table.adAccountId),
+  unique("unique_ad_account_settings").on(table.adAccountId),
 ]);
 
 export const customMetrics = pgTable("custom_metrics", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  userId: varchar("user_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
   adAccountId: varchar("ad_account_id").notNull().references(() => metaAdAccounts.id, { onDelete: 'cascade' }),
   
   // Metric definition
@@ -639,7 +636,6 @@ export const customMetrics = pgTable("custom_metrics", {
   // Display settings
   displayFormat: varchar("display_format").default('number'), // 'number', 'percentage', 'currency'
   decimalPlaces: integer("decimal_places").default(2),
-  isActive: boolean("is_active").default(true),
   
   // Categorization
   category: varchar("category").default('custom'), // 'performance', 'efficiency', 'roi', 'custom'
@@ -647,9 +643,7 @@ export const customMetrics = pgTable("custom_metrics", {
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 }, (table) => [
-  index("idx_custom_metrics_user").on(table.userId),
   index("idx_custom_metrics_ad_account").on(table.adAccountId),
-  index("idx_custom_metrics_active").on(table.isActive),
 ]);
 
 // Types

@@ -1,0 +1,54 @@
+Error fetching account settings: error: column "user_id" does not exist
+    at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async NeonPreparedQuery.execute (/home/runner/workspace/node_modules/src/neon-serverless/session.ts:102:18)
+    at async DatabaseStorage.getAccountSettings (/home/runner/workspace/server/storage.ts:999:24)
+    at async <anonymous> (/home/runner/workspace/server/routes.ts:319:24) {
+  length: 107,
+  severity: 'ERROR',
+  code: '42703',
+  detail: undefined,
+  hint: undefined,
+  position: '14',
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'parse_relation.c',
+  line: '3722',
+  routine: 'errorMissingColumn'
+}
+2:55:11 PM [express] GET /api/account-settings/e4a80613-257e-4d7d-93d4-e8b542b08c1e 500 in 447ms :: …
+Error fetching custom metrics: error: column "user_id" does not exist
+    at file:///home/runner/workspace/node_modules/@neondatabase/serverless/index.mjs:1345:74
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async NeonPreparedQuery.execute (/home/runner/workspace/node_modules/src/neon-serverless/session.ts:102:18)
+    at async DatabaseStorage.getCustomMetricsByAdAccount (/home/runner/workspace/server/storage.ts:1028:12)
+    at async <anonymous> (/home/runner/workspace/server/routes.ts:447:23) {
+  length: 107,
+  severity: 'ERROR',
+  code: '42703',
+  detail: undefined,
+  hint: undefined,
+  position: '14',
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: undefined,
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'parse_relation.c',
+  line: '3722',
+  routine: 'errorMissingColumn'
+}
+2:55:11 PM [express] GET /api/custom-metrics/e4a80613-257e-4d7d-93d4-e8b542b08c1e 500 in 888ms :: {"…
+Error fetching sample insights: ReferenceError: metaGraphAPI is not defined
+    at <anonymous> (/home/runner/workspace/server/routes.ts:380:32)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+2:55:11 PM [express] GET /api/available-metrics/e4a80613-257e-4d7d-93d4-e8b542b08c1e 304 in 1185ms :…
