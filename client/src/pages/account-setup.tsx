@@ -148,7 +148,7 @@ export default function AccountSetup() {
   // Save settings mutation
   const saveSettingsMutation = useMutation({
     mutationFn: async (data: AccountSettingsForm) => {
-      return apiRequest('/api/account-settings', 'POST', data);
+      return apiRequest('POST', '/api/account-settings', data);
     },
     onSuccess: () => {
       toast({
@@ -169,7 +169,7 @@ export default function AccountSetup() {
   // Create custom metric mutation
   const createMetricMutation = useMutation({
     mutationFn: async (data: CustomMetricForm) => {
-      return apiRequest('/api/custom-metrics', 'POST', data);
+      return apiRequest('POST', '/api/custom-metrics', data);
     },
     onSuccess: () => {
       toast({
