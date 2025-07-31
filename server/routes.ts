@@ -799,6 +799,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test endpoint for creative insertion
+  app.post('/api/test/creative', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId, creative } = req.body;
+      
+      // Insert the creative
+      await storage.upsertCreative({
+        id: creative.id,
+        adAccountId,
+        name: creative.name,
+        title: creative.title,
+        body: creative.body,
+        imageUrl: creative.image_url,
+        videoUrl: creative.video_url,
+        callToActionType: creative.call_to_action_type,
+        linkUrl: creative.link_url,
+        createdTime: new Date(creative.created_time),
+        updatedTime: new Date(creative.updated_time)
+      });
+      
+      // Trigger automatic analysis if Gemini is configured
+      if (process.env.GEMINI_API_KEY) {
+        const assetUrl = creative.video_url || creative.image_url;
+        const isVideo = !!creative.video_url;
+        
+        // Get ad account for context
+        const adAccount = await storage.getMetaAdAccount(adAccountId);
+        const context = {
+          adAccountName: adAccount?.accountName || 'Test Account'
+        };
+        
+        // Call the private method using reflection
+        await (etlPipeline as any).analyzeCreativeAutomatically(
+          creative.id,
+          assetUrl,
+          adAccountId,
+          context,
+          isVideo
+        );
+      }
+      
+      res.json({ success: true, creativeId: creative.id });
+    } catch (error: any) {
+      console.error('Test creative insertion error:', error);
+      res.status(500).json({ error: error.message || 'Failed to create test creative' });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

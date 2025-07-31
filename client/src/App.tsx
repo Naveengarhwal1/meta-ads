@@ -11,6 +11,7 @@ import MetaOAuth from "@/pages/meta-oauth";
 import AdAccounts from "@/pages/ad-accounts";
 import AccountSetup from "@/pages/account-setup";
 import Creatives from "@/pages/creatives";
+import TestCreativeAnalysis from "@/pages/test-creative-analysis";
 import NotFound from "@/pages/not-found";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import TermsOfService from "@/pages/terms-of-service";
@@ -34,6 +35,7 @@ function Router() {
             <Route path="/ad-accounts" component={AdAccounts} />
             <Route path="/account-setup" component={AccountSetup} />
             <Route path="/creatives" component={Creatives} />
+            <Route path="/test-creative-analysis" component={TestCreativeAnalysis} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms-of-service" component={TermsOfService} />
           </>
