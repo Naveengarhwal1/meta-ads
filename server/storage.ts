@@ -87,8 +87,9 @@ export interface IStorage {
   getMetaAdAccount(id: string): Promise<MetaAdAccount | undefined>;
   
   // User ad account selection
-  updateUserSelectedAdAccount(userId: string, adAccountId: string): Promise<void>;
+  updateUserSelectedAdAccount(userId: string, adAccountId: string | null): Promise<void>;
   getUserSelectedAdAccount(userId: string): Promise<MetaAdAccount | undefined>;
+  deleteMetaAdAccount(id: string): Promise<void>;
 
   // Campaign operations
   upsertCampaign(campaign: InsertCampaign): Promise<Campaign>;
@@ -342,7 +343,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // User ad account selection
-  async updateUserSelectedAdAccount(userId: string, adAccountId: string): Promise<void> {
+  async updateUserSelectedAdAccount(userId: string, adAccountId: string | null): Promise<void> {
     await db
       .update(users)
       .set({ selectedAdAccountId: adAccountId, updatedAt: new Date() })
@@ -367,6 +368,12 @@ export class DatabaseStorage implements IStorage {
       .innerJoin(metaAdAccounts, eq(users.selectedAdAccountId, metaAdAccounts.id))
       .where(eq(users.id, userId));
     return result;
+  }
+
+  async deleteMetaAdAccount(id: string): Promise<void> {
+    await db
+      .delete(metaAdAccounts)
+      .where(eq(metaAdAccounts.id, id));
   }
 
   // Campaign operations

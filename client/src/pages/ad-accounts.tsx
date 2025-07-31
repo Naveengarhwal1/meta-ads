@@ -19,7 +19,8 @@ import {
   ExternalLink,
   AlertCircle,
   Settings,
-  Check
+  Check,
+  Trash2
 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
@@ -136,9 +137,49 @@ export default function AdAccounts() {
     },
   });
 
+  const removeAccountMutation = useMutation({
+    mutationFn: async (accountId: string) => {
+      const response = await apiRequest("DELETE", `/api/meta/ad-accounts/${accountId}`);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Account Removed",
+        description: "The ad account has been removed successfully.",
+      });
+      // Refresh accounts data
+      queryClient.invalidateQueries({ queryKey: ["/api/meta/ad-accounts"] });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      
+      toast({
+        title: "Removal Failed",
+        description: "Failed to remove the ad account. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const handleSync = (accountId: string, syncType: string = 'full_sync') => {
     setSyncingAccounts(prev => new Set(prev).add(accountId));
     syncMutation.mutate({ accountId, syncType });
+  };
+
+  const handleRemoveAccount = (accountId: string) => {
+    if (confirm("Are you sure you want to remove this ad account? This action cannot be undone.")) {
+      removeAccountMutation.mutate(accountId);
+    }
   };
 
   const formatCurrency = (amount: string, currency: string) => {
@@ -345,12 +386,33 @@ export default function AdAccounts() {
                           )}
                         </Button>
                         
-                        <Link href={`/account-setup?adAccountId=${account.id}`}>
-                          <Button variant="outline" size="sm" className="w-full">
-                            <Settings className="w-4 h-4 mr-2" />
-                            Account Setup
+                        <div className="flex space-x-2">
+                          <Link href={`/account-setup?adAccountId=${account.id}`} className="flex-1">
+                            <Button variant="outline" size="sm" className="w-full">
+                              <Settings className="w-4 h-4 mr-2" />
+                              Setup
+                            </Button>
+                          </Link>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleRemoveAccount(account.id)}
+                            className="flex-1"
+                            disabled={removeAccountMutation.isPending}
+                          >
+                            {removeAccountMutation.isPending ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Removing...
+                              </>
+                            ) : (
+                              <>
+                                <Trash2 className="w-4 h-4 mr-2" />
+                                Remove
+                              </>
+                            )}
                           </Button>
-                        </Link>
+                        </div>
                         
                         {!isSyncing && (
                           <div className="flex space-x-2">

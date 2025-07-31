@@ -166,16 +166,20 @@ The application is designed to scale horizontally with stateless backend service
 
 ## Recent Changes (Jan 31, 2025)
 
-### Ad Account Selection Feature - COMPLETED ✅
-- **Enhancement**: Added ability to select default ad account from multiple connected accounts
-- **Problem Solved**: App was automatically selecting ad accounts without user input
+### Ad Account Management Features - COMPLETED ✅
+- **Enhancement**: Added ability to select default ad account and remove ad account access
+- **Problem Solved**: App was automatically selecting ad accounts without user input; users couldn't remove accounts
 - **Implementation**: 
-  - Added API endpoint `/api/meta/ad-accounts/:accountId/select` to set default account
+  - Added API endpoints:
+    - `/api/meta/ad-accounts/:accountId/select` to set default account
+    - `/api/meta/ad-accounts/:accountId` (DELETE) to remove account access
   - Updated ad accounts listing to show which account is currently selected
   - Added "Set as Default" button for each non-selected account
+  - Added "Remove" button to delete ad account access with confirmation
   - Shows "Default Account" indicator for the selected account
-- **User Experience**: Users can now choose which ad account to use as their primary account
+- **User Experience**: Users can now choose their primary account and remove unwanted accounts
 - **Database**: Uses existing `selected_ad_account_id` field in users table
+- **Enhanced Meta OAuth**: Now fetches owned accounts, client accounts, and user-accessible accounts to show all 3 of user's accounts
 
 ## Recent Changes (Jan 30, 2025)
 

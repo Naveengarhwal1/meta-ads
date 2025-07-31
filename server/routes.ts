@@ -127,6 +127,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Remove ad account access
+  app.delete('/api/meta/ad-accounts/:accountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { accountId } = req.params;
+      
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const accountToDelete = userAccounts.find(acc => acc.id === accountId);
+      
+      if (!accountToDelete) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+      
+      // Check if this is the selected ad account
+      const user = await storage.getUser(userId);
+      if (user?.selectedAdAccountId === accountId) {
+        // Clear the selection if deleting the selected account
+        await storage.updateUserSelectedAdAccount(userId, null);
+      }
+      
+      // Delete the ad account
+      await storage.deleteMetaAdAccount(accountId);
+      
+      res.json({ message: "Ad account removed successfully" });
+    } catch (error) {
+      console.error("Error deleting ad account:", error);
+      res.status(500).json({ message: "Failed to remove ad account" });
+    }
+  });
+
   app.post('/api/meta/ad-accounts/:accountId/sync', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
