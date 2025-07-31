@@ -157,25 +157,48 @@ export async function handleMetaCallback(code: string, state: string): Promise<{
 
       businessAccounts.push(businessAccount);
 
-      // Get ad accounts for this business
+      // Get all types of ad accounts for this business
       try {
-        const adAccountsResponse = await fetch(`https://graph.facebook.com/v21.0/${business.id}/owned_ad_accounts?access_token=${accessToken}&fields=id,name,currency,timezone_name,account_status`);
+        const adAccountsToStore = [];
         
-        if (adAccountsResponse.ok) {
-          const adAccountsData = await adAccountsResponse.json();
-          const adAccounts = adAccountsData.data || [];
+        // Fetch owned ad accounts
+        const ownedResponse = await fetch(`https://graph.facebook.com/v21.0/${business.id}/owned_ad_accounts?access_token=${accessToken}&fields=id,name,currency,timezone_name,account_status&limit=100`);
+        if (ownedResponse.ok) {
+          const ownedData = await ownedResponse.json();
+          adAccountsToStore.push(...(ownedData.data || []));
+        }
+        
+        // Fetch client ad accounts (accounts the business has been granted access to)
+        const clientResponse = await fetch(`https://graph.facebook.com/v21.0/${business.id}/client_ad_accounts?access_token=${accessToken}&fields=id,name,currency,timezone_name,account_status&limit=100`);
+        if (clientResponse.ok) {
+          const clientData = await clientResponse.json();
+          adAccountsToStore.push(...(clientData.data || []));
+        }
+        
+        // Also fetch user's direct ad accounts
+        const userAdAccountsResponse = await fetch(`https://graph.facebook.com/v21.0/me/adaccounts?access_token=${accessToken}&fields=id,name,currency,timezone_name,account_status&limit=100`);
+        if (userAdAccountsResponse.ok) {
+          const userAdAccountsData = await userAdAccountsResponse.json();
+          adAccountsToStore.push(...(userAdAccountsData.data || []));
+        }
+        
+        // Remove duplicates based on account ID
+        const uniqueAccounts = Array.from(
+          new Map(adAccountsToStore.map(acc => [acc.id, acc])).values()
+        );
+        
+        console.log(`Found ${uniqueAccounts.length} unique ad accounts for business ${business.name}`);
 
-          for (const adAccount of adAccounts) {
-            if (adAccount.account_status === 1) { // Active accounts only
-              await storage.upsertMetaAdAccount({
-                businessAccountId: businessAccount.id,
-                accountId: adAccount.id,
-                accountName: adAccount.name,
-                currency: adAccount.currency,
-                timezone: adAccount.timezone_name,
-              });
-            }
-          }
+        for (const adAccount of uniqueAccounts) {
+          // Store all accounts regardless of status, but mark inactive ones
+          await storage.upsertMetaAdAccount({
+            businessAccountId: businessAccount.id,
+            accountId: adAccount.id,
+            accountName: adAccount.name,
+            currency: adAccount.currency,
+            timezone: adAccount.timezone_name,
+            isActive: adAccount.account_status === 1 // Mark as active only if status is 1
+          });
         }
       } catch (error) {
         console.error(`Error fetching ad accounts for business ${business.id}:`, error);
