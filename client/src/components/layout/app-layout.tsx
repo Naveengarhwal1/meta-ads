@@ -27,6 +27,7 @@ import {
   TrendingUp,
   ChevronLeft,
   ChevronRight,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface AppLayoutProps {
@@ -61,6 +62,12 @@ export function AppLayout({ children }: AppLayoutProps) {
       icon: <BarChart3 className="h-4 w-4" />,
       active: location === '/analytics',
       badge: 'Soon',
+    },
+    {
+      name: 'Creatives',
+      href: '/creatives',
+      icon: <ImageIcon className="h-4 w-4" />,
+      active: location === '/creatives',
     },
     {
       name: 'Creative Insights',

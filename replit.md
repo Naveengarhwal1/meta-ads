@@ -166,6 +166,28 @@ The application is designed to scale horizontally with stateless backend service
 
 ## Recent Changes (Jan 31, 2025)
 
+### Automatic Creative Analysis with Gemini AI - COMPLETED ✅
+- **Enhancement**: Implemented automatic creative analysis during ETL sync using Google's Gemini AI
+- **Problem Solved**: Manual creative analysis was time-consuming; users needed automatic insights
+- **Implementation**:
+  - Integrated Gemini AI service (`geminiAnalysis.ts`) that analyzes images and videos
+  - Modified ETL pipeline to automatically analyze creatives during sync
+  - Analysis happens automatically when:
+    - ETL sync runs (full or partial)
+    - Creative has an image or video URL
+    - GEMINI_API_KEY is configured
+  - Structured analysis provides:
+    - **Video Ads**: Target user, product functionality, emotional appeal, visual/audio style
+    - **Image Ads**: Visual theme, core message, key elements, content structure
+  - Results stored as AI insights with creative metadata
+  - Added Creatives page to view all creatives and their analysis status
+- **User Experience**: 
+  - Navigate to Creatives page via sidebar
+  - See green "AI Analysis Available" badge for analyzed creatives
+  - Click badge to view detailed analysis results
+  - No manual analysis needed - happens automatically during sync
+- **Technical**: Uses Gemini 2.5 Pro for analysis, temporary file handling for asset downloads
+
 ### Ad Account Management Features - COMPLETED ✅
 - **Enhancement**: Added ability to select default ad account and remove ad account access
 - **Problem Solved**: App was automatically selecting ad accounts without user input; users couldn't remove accounts

@@ -530,6 +530,38 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Get creatives for the user
+  app.get('/api/creatives', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      let creatives;
+      if (adAccountId) {
+        // Validate user has access to this ad account
+        const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+        const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+        if (!hasAccess) {
+          return res.status(403).json({ message: "Access denied to this ad account" });
+        }
+        creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      } else {
+        // Get creatives for all user's ad accounts
+        const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+        creatives = [];
+        for (const account of userAccounts) {
+          const accountCreatives = await storage.getCreativesByAdAccount(account.id);
+          creatives.push(...accountCreatives);
+        }
+      }
+
+      res.json(creatives);
+    } catch (error) {
+      console.error("Error fetching creatives:", error);
+      res.status(500).json({ message: "Failed to fetch creatives" });
+    }
+  });
+
   // Creative analysis endpoint
   app.post('/api/creatives/:creativeId/analyze', isAuthenticated, async (req: any, res) => {
     try {

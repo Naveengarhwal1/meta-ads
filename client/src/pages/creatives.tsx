@@ -1,28 +1,13 @@
 import { useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/components/ui/form";
-import { Input } from "@/components/ui/input";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2, Video, Image, Sparkles } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
 
-const analysisFormSchema = z.object({
-  adAccountName: z.string().optional(),
-  productLine: z.string().optional(),
-  targetMarket: z.string().optional(),
-  performanceGoals: z.string().optional(),
-});
 
-type AnalysisFormData = z.infer<typeof analysisFormSchema>;
 
 interface Creative {
   id: string;
@@ -56,55 +41,23 @@ interface StaticAdAnalysis {
 type CreativeAnalysis = VideoAdAnalysis | StaticAdAnalysis;
 
 export default function CreativesPage() {
-  const { toast } = useToast();
-  const [selectedCreative, setSelectedCreative] = useState<Creative | null>(null);
-  const [analysisResult, setAnalysisResult] = useState<CreativeAnalysis | null>(null);
-  const [showAnalysisDialog, setShowAnalysisDialog] = useState(false);
+  const [selectedAnalysis, setSelectedAnalysis] = useState<any>(null);
 
-  const form = useForm<AnalysisFormData>({
-    resolver: zodResolver(analysisFormSchema),
-    defaultValues: {
-      adAccountName: "",
-      productLine: "",
-      targetMarket: "",
-      performanceGoals: "",
-    },
-  });
-
-  const { data: creatives, isLoading: creativesLoading } = useQuery({
+  const { data: creatives = [], isLoading: creativesLoading } = useQuery<Creative[]>({
     queryKey: ["/api/creatives"],
   });
 
-  const analyzeMutation = useMutation({
-    mutationFn: async ({ creativeId, data }: { creativeId: string; data: AnalysisFormData }) => {
-      return apiRequest(`/api/creatives/${creativeId}/analyze`, {
-        method: "POST",
-        body: JSON.stringify(data),
-      });
-    },
-    onSuccess: (data) => {
-      setAnalysisResult(data.analysis);
-      setShowAnalysisDialog(false);
-      form.reset();
-      queryClient.invalidateQueries({ queryKey: ["/api/ai-insights"] });
-      toast({
-        title: "Analysis Complete",
-        description: "Creative has been analyzed successfully",
-      });
-    },
-    onError: (error: any) => {
-      toast({
-        title: "Analysis Failed",
-        description: error.message || "Failed to analyze creative",
-        variant: "destructive",
-      });
-    },
+  const { data: aiInsights = [], isLoading: insightsLoading } = useQuery<any[]>({
+    queryKey: ["/api/ai-insights"],
   });
 
-  const onSubmit = (data: AnalysisFormData) => {
-    if (selectedCreative) {
-      analyzeMutation.mutate({ creativeId: selectedCreative.id, data });
-    }
+  // Find analysis for a specific creative
+  const getCreativeAnalysis = (creativeId: string) => {
+    if (!aiInsights) return null;
+    return aiInsights.find((insight: any) => 
+      insight.type === 'creative_analysis' && 
+      insight.metadata?.creativeId === creativeId
+    );
   };
 
   const renderAnalysisResult = (analysis: CreativeAnalysis) => {
@@ -193,8 +146,8 @@ export default function CreativesPage() {
               <div className="col-span-full flex justify-center py-8">
                 <Loader2 className="h-8 w-8 animate-spin" />
               </div>
-            ) : creatives && creatives.length > 0 ? (
-              creatives.map((creative: Creative) => (
+            ) : creatives.length > 0 ? (
+              creatives.map((creative) => (
                 <Card key={creative.id} className="hover:shadow-lg transition-shadow">
                   <CardHeader>
                     <div className="flex items-center justify-between">
@@ -219,102 +172,24 @@ export default function CreativesPage() {
                       {creative.callToActionType && (
                         <Badge variant="outline">{creative.callToActionType}</Badge>
                       )}
-                      <Dialog open={showAnalysisDialog && selectedCreative?.id === creative.id} onOpenChange={(open) => {
-                        if (!open) {
-                          setShowAnalysisDialog(false);
-                          setSelectedCreative(null);
+                      {(() => {
+                        const analysis = getCreativeAnalysis(creative.id);
+                        if (analysis) {
+                          return (
+                            <Badge className="w-full justify-center bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer" 
+                                   onClick={() => setSelectedAnalysis(analysis)}>
+                              <Sparkles className="h-3 w-3 mr-1" />
+                              AI Analysis Available
+                            </Badge>
+                          );
+                        } else {
+                          return (
+                            <Badge variant="secondary" className="w-full justify-center">
+                              Pending Analysis
+                            </Badge>
+                          );
                         }
-                      }}>
-                        <DialogTrigger asChild>
-                          <Button
-                            className="w-full"
-                            variant="outline"
-                            onClick={() => {
-                              setSelectedCreative(creative);
-                              setShowAnalysisDialog(true);
-                            }}
-                          >
-                            <Sparkles className="h-4 w-4 mr-2" />
-                            Analyze with AI
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent className="sm:max-w-md">
-                          <DialogHeader>
-                            <DialogTitle>Analyze Creative</DialogTitle>
-                            <DialogDescription>
-                              Provide context about your ad campaign for better analysis
-                            </DialogDescription>
-                          </DialogHeader>
-                          <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-                              <FormField
-                                control={form.control}
-                                name="adAccountName"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Ad Account Name</FormLabel>
-                                    <FormControl>
-                                      <Input placeholder="e.g., Summer Campaign 2024" {...field} />
-                                    </FormControl>
-                                    <FormDescription>
-                                      The name of your ad account or campaign
-                                    </FormDescription>
-                                  </FormItem>
-                                )}
-                              />
-                              <FormField
-                                control={form.control}
-                                name="productLine"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Product Line</FormLabel>
-                                    <FormControl>
-                                      <Input placeholder="e.g., Fitness Equipment" {...field} />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-                              <FormField
-                                control={form.control}
-                                name="targetMarket"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Target Market</FormLabel>
-                                    <FormControl>
-                                      <Input placeholder="e.g., Health-conscious millennials" {...field} />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-                              <FormField
-                                control={form.control}
-                                name="performanceGoals"
-                                render={({ field }) => (
-                                  <FormItem>
-                                    <FormLabel>Performance Goals</FormLabel>
-                                    <FormControl>
-                                      <Input placeholder="e.g., Increase conversions by 20%" {...field} />
-                                    </FormControl>
-                                  </FormItem>
-                                )}
-                              />
-                              <Button type="submit" className="w-full" disabled={analyzeMutation.isPending}>
-                                {analyzeMutation.isPending ? (
-                                  <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Analyzing...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Sparkles className="mr-2 h-4 w-4" />
-                                    Start Analysis
-                                  </>
-                                )}
-                              </Button>
-                            </form>
-                          </Form>
-                        </DialogContent>
-                      </Dialog>
+                      })()}
                     </div>
                   </CardContent>
                 </Card>
@@ -329,27 +204,115 @@ export default function CreativesPage() {
 
         <TabsContent value="video" className="mt-6">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {creatives?.filter((c: Creative) => c.videoUrl).map((creative: Creative) => (
-              <Card key={creative.id} className="hover:shadow-lg transition-shadow">
-                {/* Same card content as above */}
-              </Card>
-            ))}
+            {creativesLoading ? (
+              <div className="col-span-full flex justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              creatives.filter(c => c.videoUrl).map((creative) => (
+                <Card key={creative.id} className="hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-lg truncate">
+                        {creative.name || creative.id}
+                      </CardTitle>
+                      <Video className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                    {creative.title && (
+                      <CardDescription className="line-clamp-2">{creative.title}</CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {creative.body && (
+                        <p className="text-sm text-muted-foreground line-clamp-3">{creative.body}</p>
+                      )}
+                      {creative.callToActionType && (
+                        <Badge variant="outline">{creative.callToActionType}</Badge>
+                      )}
+                      {(() => {
+                        const analysis = getCreativeAnalysis(creative.id);
+                        if (analysis) {
+                          return (
+                            <Badge className="w-full justify-center bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer" 
+                                   onClick={() => setSelectedAnalysis(analysis)}>
+                              <Sparkles className="h-3 w-3 mr-1" />
+                              AI Analysis Available
+                            </Badge>
+                          );
+                        } else {
+                          return (
+                            <Badge variant="secondary" className="w-full justify-center">
+                              Pending Analysis
+                            </Badge>
+                          );
+                        }
+                      })()}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </TabsContent>
 
         <TabsContent value="image" className="mt-6">
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {creatives?.filter((c: Creative) => c.imageUrl && !c.videoUrl).map((creative: Creative) => (
-              <Card key={creative.id} className="hover:shadow-lg transition-shadow">
-                {/* Same card content as above */}
-              </Card>
-            ))}
+            {creativesLoading ? (
+              <div className="col-span-full flex justify-center py-8">
+                <Loader2 className="h-8 w-8 animate-spin" />
+              </div>
+            ) : (
+              creatives.filter(c => c.imageUrl && !c.videoUrl).map((creative) => (
+                <Card key={creative.id} className="hover:shadow-lg transition-shadow">
+                  <CardHeader>
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-lg truncate">
+                        {creative.name || creative.id}
+                      </CardTitle>
+                      <Image className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                    {creative.title && (
+                      <CardDescription className="line-clamp-2">{creative.title}</CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-3">
+                      {creative.body && (
+                        <p className="text-sm text-muted-foreground line-clamp-3">{creative.body}</p>
+                      )}
+                      {creative.callToActionType && (
+                        <Badge variant="outline">{creative.callToActionType}</Badge>
+                      )}
+                      {(() => {
+                        const analysis = getCreativeAnalysis(creative.id);
+                        if (analysis) {
+                          return (
+                            <Badge className="w-full justify-center bg-green-100 text-green-700 hover:bg-green-200 cursor-pointer" 
+                                   onClick={() => setSelectedAnalysis(analysis)}>
+                              <Sparkles className="h-3 w-3 mr-1" />
+                              AI Analysis Available
+                            </Badge>
+                          );
+                        } else {
+                          return (
+                            <Badge variant="secondary" className="w-full justify-center">
+                              Pending Analysis
+                            </Badge>
+                          );
+                        }
+                      })()}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
+            )}
           </div>
         </TabsContent>
       </Tabs>
 
-      {analysisResult && (
-        <Dialog open={!!analysisResult} onOpenChange={() => setAnalysisResult(null)}>
+      {selectedAnalysis && (
+        <Dialog open={!!selectedAnalysis} onOpenChange={() => setSelectedAnalysis(null)}>
           <DialogContent className="sm:max-w-2xl max-h-[80vh]">
             <DialogHeader>
               <DialogTitle>Creative Analysis Results</DialogTitle>
@@ -358,7 +321,16 @@ export default function CreativesPage() {
               </DialogDescription>
             </DialogHeader>
             <ScrollArea className="max-h-[60vh] pr-4">
-              {renderAnalysisResult(analysisResult)}
+              {(() => {
+                try {
+                  const analysis = typeof selectedAnalysis.metadata?.analysis === 'object' 
+                    ? selectedAnalysis.metadata.analysis 
+                    : JSON.parse(selectedAnalysis.description);
+                  return renderAnalysisResult(analysis);
+                } catch (e) {
+                  return <p className="text-muted-foreground">Analysis data format error</p>;
+                }
+              })()}
             </ScrollArea>
           </DialogContent>
         </Dialog>

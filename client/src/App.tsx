@@ -10,6 +10,7 @@ import Dashboard from "@/pages/dashboard";
 import MetaOAuth from "@/pages/meta-oauth";
 import AdAccounts from "@/pages/ad-accounts";
 import AccountSetup from "@/pages/account-setup";
+import Creatives from "@/pages/creatives";
 import NotFound from "@/pages/not-found";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import TermsOfService from "@/pages/terms-of-service";
@@ -32,6 +33,7 @@ function Router() {
             <Route path="/meta-oauth" component={MetaOAuth} />
             <Route path="/ad-accounts" component={AdAccounts} />
             <Route path="/account-setup" component={AccountSetup} />
+            <Route path="/creatives" component={Creatives} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms-of-service" component={TermsOfService} />
           </>
