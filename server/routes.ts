@@ -386,7 +386,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Query our existing insights data to determine available metrics
       try {
         // Get sample insights from our database to see what metrics we have
-        const existingInsights = await storage.getInsightsByAdAccount(adAccountId, 5);
+        const endDate = new Date();
+        const startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // Last 30 days
+        const allInsights = await storage.getInsightsByAdAccount(adAccountId, startDate, endDate);
+        const existingInsights = allInsights.slice(0, 5); // Get first 5 results
         
         // Start with core metrics that should always be available
         const availableMetrics = [
