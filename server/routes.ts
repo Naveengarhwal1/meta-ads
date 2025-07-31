@@ -85,10 +85,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.user.claims.sub;
       const accounts = await storage.getMetaAdAccountsByUser(userId);
-      res.json(accounts);
+      
+      // Get user's selected ad account
+      const user = await storage.getUser(userId);
+      const selectedAdAccountId = user?.selectedAdAccountId;
+      
+      // Mark the selected account
+      const accountsWithSelection = accounts.map(account => ({
+        ...account,
+        isSelected: account.id === selectedAdAccountId
+      }));
+      
+      res.json(accountsWithSelection);
     } catch (error) {
       console.error("Error fetching ad accounts:", error);
       res.status(500).json({ message: "Failed to fetch ad accounts" });
+    }
+  });
+
+  // Set selected ad account for user
+  app.post('/api/meta/ad-accounts/:accountId/select', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { accountId } = req.params;
+      
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === accountId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+      
+      // Update user's selected ad account
+      await storage.updateUserSelectedAdAccount(userId, accountId);
+      
+      res.json({ message: "Selected ad account updated successfully" });
+    } catch (error) {
+      console.error("Error setting selected ad account:", error);
+      res.status(500).json({ message: "Failed to set selected ad account" });
     }
   });
 

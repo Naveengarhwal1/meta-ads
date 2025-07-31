@@ -18,7 +18,8 @@ import {
   Calendar,
   ExternalLink,
   AlertCircle,
-  Settings
+  Settings,
+  Check
 } from "lucide-react";
 import { Link } from "wouter";
 import { useState } from "react";
@@ -96,6 +97,40 @@ export default function AdAccounts() {
       toast({
         title: "Sync Failed",
         description: "Failed to start data synchronization. Please try again.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const selectAccountMutation = useMutation({
+    mutationFn: async (accountId: string) => {
+      const response = await apiRequest("POST", `/api/meta/ad-accounts/${accountId}/select`);
+      return response.json();
+    },
+    onSuccess: () => {
+      toast({
+        title: "Account Selected",
+        description: "Your default ad account has been updated.",
+      });
+      // Refresh accounts data to show the new selection
+      queryClient.invalidateQueries({ queryKey: ["/api/meta/ad-accounts"] });
+    },
+    onError: (error) => {
+      if (isUnauthorizedError(error)) {
+        toast({
+          title: "Unauthorized",
+          description: "You are logged out. Logging in again...",
+          variant: "destructive",
+        });
+        setTimeout(() => {
+          window.location.href = "/api/login";
+        }, 500);
+        return;
+      }
+      
+      toast({
+        title: "Selection Failed",
+        description: "Failed to update default ad account. Please try again.",
         variant: "destructive",
       });
     },
@@ -259,8 +294,38 @@ export default function AdAccounts() {
                         </div>
                       )}
 
+                      {/* Selected Account Indicator */}
+                      {account.isSelected && (
+                        <div className="flex items-center text-sm text-green-600 bg-green-50 p-2 rounded">
+                          <Check className="w-4 h-4 mr-2" />
+                          <span className="font-medium">Default Account</span>
+                        </div>
+                      )}
+
                       {/* Account Actions */}
                       <div className="space-y-2">
+                        {!account.isSelected && (
+                          <Button
+                            onClick={() => selectAccountMutation.mutate(account.id)}
+                            disabled={selectAccountMutation.isPending}
+                            variant="outline"
+                            className="w-full"
+                            size="sm"
+                          >
+                            {selectAccountMutation.isPending ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Setting...
+                              </>
+                            ) : (
+                              <>
+                                <Check className="w-4 h-4 mr-2" />
+                                Set as Default
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        
                         <Button
                           onClick={() => handleSync(account.id, 'full_sync')}
                           disabled={isSyncing}

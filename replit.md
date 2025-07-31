@@ -164,6 +164,19 @@ The application follows a modern full-stack architecture with clear separation b
 
 The application is designed to scale horizontally with stateless backend services and externalized session storage. The ETL pipeline can handle multiple concurrent sync jobs, and the AI insights generation can be batched for efficiency.
 
+## Recent Changes (Jan 31, 2025)
+
+### Ad Account Selection Feature - COMPLETED ✅
+- **Enhancement**: Added ability to select default ad account from multiple connected accounts
+- **Problem Solved**: App was automatically selecting ad accounts without user input
+- **Implementation**: 
+  - Added API endpoint `/api/meta/ad-accounts/:accountId/select` to set default account
+  - Updated ad accounts listing to show which account is currently selected
+  - Added "Set as Default" button for each non-selected account
+  - Shows "Default Account" indicator for the selected account
+- **User Experience**: Users can now choose which ad account to use as their primary account
+- **Database**: Uses existing `selected_ad_account_id` field in users table
+
 ## Recent Changes (Jan 30, 2025)
 
 ### Meta Token Optimization - COMPLETED ✅
