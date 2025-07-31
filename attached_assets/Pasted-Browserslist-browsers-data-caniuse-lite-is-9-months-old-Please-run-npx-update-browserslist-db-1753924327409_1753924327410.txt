@@ -1,0 +1,83 @@
+Browserslist: browsers data (caniuse-lite) is 9 months old. Please run:
+  npx update-browserslist-db@latest
+  Why you should do it regularly: https://github.com/browserslist/update-db#readme
+express deprecated req.host: Use req.hostname instead file:/home/runner/workspace/node_modules/openid-client/build/passport.js:224:49
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+1:08:30 AM [express] GET /api/auth/user 401 in 1ms :: {"message":"Unauthorized"}
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+1:09:24 AM [express] GET /api/auth/user 200 in 880ms :: {"id":"45639210","email":"wavetonaveen@gmail…
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
+ResponseBodyError: server responded with an error in the response body
+    at checkOAuthBodyError (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:2781:13)
+    at process.processTicksAndRejections (node:internal/process/task_queues:95:5)
+    at async processGenericAccessTokenResponse (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:3457:3)
+    at async processAuthorizationCodeOAuth2Response (/home/runner/workspace/node_modules/oauth4webapi/src/index.ts:4006:18)
+    at async Module.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/index.ts:3355:14)
+    at async Strategy.authorizationCodeGrant (/home/runner/workspace/node_modules/openid-client/src/passport.ts:556:22)
