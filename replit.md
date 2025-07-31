@@ -6,7 +6,8 @@ Meta Ads Copilot is a full-stack web application designed to provide AI-powered 
 
 ## User Preferences
 
-Preferred communication style: Simple, everyday language.
+- Preferred communication style: Simple, everyday language.
+- UI Theme: Keep the existing light theme (no dark theme implementation needed)
 
 ## System Architecture
 
@@ -163,6 +164,30 @@ The application follows a modern full-stack architecture with clear separation b
 - Static asset serving capability
 
 The application is designed to scale horizontally with stateless backend services and externalized session storage. The ETL pipeline can handle multiple concurrent sync jobs, and the AI insights generation can be batched for efficiency.
+
+## Recent Changes (Jan 31, 2025)
+
+### Dynamic Metrics Dashboard Implementation - COMPLETED ✅
+- **Enhancement**: Built comprehensive dashboard UI with dynamic metrics display system
+- **Problem Solved**: Users needed flexible metric selection and visual grouping capabilities
+- **Implementation**:
+  - Created new sidebar navigation component with expandable menu structure
+  - Integrated TanStack Table for advanced data handling (filtering, sorting, grouping)
+  - Built reusable DataTable and DataTableFilter components
+  - Implemented 5 Image AI Insights pages:
+    - Visual Theme & Mood analysis
+    - Core Message/Value Props tracking
+    - Key Visual Elements performance
+    - Content Structure analytics
+    - Primary Target Audience insights
+  - Added Video AI Insights page with video-specific metrics
+  - Created placeholder pages for Reports (Fatigue, Fixer) and Creatives (Static, Video)
+- **User Experience**: 
+  - Navigate through sidebar to access different insights
+  - Dynamic metric chips show only selected metrics
+  - Grouping and filtering capabilities on all data tables
+  - Sortable columns for easy data analysis
+- **Technical**: Uses TanStack Table v8 for performant data handling
 
 ## Recent Changes (Jan 31, 2025)
 
