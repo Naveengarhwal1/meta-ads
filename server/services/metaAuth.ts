@@ -145,8 +145,8 @@ export async function handleMetaCallback(code: string, state: string): Promise<{
     const businessAccounts = [];
 
     for (const business of businesses) {
-      // Store business account
-      const businessAccount = await storage.createMetaBusinessAccount({
+      // Upsert business account (avoid duplicates)
+      const businessAccount = await storage.upsertMetaBusinessAccount({
         userId,
         businessId: business.id,
         businessName: business.name,
@@ -167,7 +167,7 @@ export async function handleMetaCallback(code: string, state: string): Promise<{
 
           for (const adAccount of adAccounts) {
             if (adAccount.account_status === 1) { // Active accounts only
-              await storage.createMetaAdAccount({
+              await storage.upsertMetaAdAccount({
                 businessAccountId: businessAccount.id,
                 accountId: adAccount.id,
                 accountName: adAccount.name,

@@ -73,16 +73,22 @@ export interface IStorage {
 
   // Meta Business Account operations
   createMetaBusinessAccount(account: InsertMetaBusinessAccount): Promise<MetaBusinessAccount>;
+  upsertMetaBusinessAccount(account: InsertMetaBusinessAccount): Promise<MetaBusinessAccount>;
   getMetaBusinessAccountsByUser(userId: string): Promise<MetaBusinessAccount[]>;
   updateMetaBusinessAccount(id: string, updates: Partial<InsertMetaBusinessAccount>): Promise<MetaBusinessAccount | undefined>;
   getMetaBusinessAccount(id: string): Promise<MetaBusinessAccount | undefined>;
 
   // Meta Ad Account operations
   createMetaAdAccount(account: InsertMetaAdAccount): Promise<MetaAdAccount>;
+  upsertMetaAdAccount(account: InsertMetaAdAccount): Promise<MetaAdAccount>;
   getMetaAdAccountsByBusiness(businessAccountId: string): Promise<MetaAdAccount[]>;
   getMetaAdAccountsByUser(userId: string): Promise<MetaAdAccount[]>;
   updateMetaAdAccount(id: string, updates: Partial<InsertMetaAdAccount>): Promise<MetaAdAccount | undefined>;
   getMetaAdAccount(id: string): Promise<MetaAdAccount | undefined>;
+  
+  // User ad account selection
+  updateUserSelectedAdAccount(userId: string, adAccountId: string): Promise<void>;
+  getUserSelectedAdAccount(userId: string): Promise<MetaAdAccount | undefined>;
 
   // Campaign operations
   upsertCampaign(campaign: InsertCampaign): Promise<Campaign>;
@@ -197,7 +203,7 @@ export class DatabaseStorage implements IStorage {
         },
       })
       .returning();
-    return user;
+    return user!;
   }
 
   // Meta Business Account operations
@@ -214,6 +220,25 @@ export class DatabaseStorage implements IStorage {
       })
       .returning();
     return created;
+  }
+
+  async upsertMetaBusinessAccount(account: InsertMetaBusinessAccount): Promise<MetaBusinessAccount> {
+    const [upserted] = await db
+      .insert(metaBusinessAccounts)
+      .values([account])
+      .onConflictDoUpdate({
+        target: [metaBusinessAccounts.userId, metaBusinessAccounts.businessId],
+        set: {
+          businessName: account.businessName,
+          accessToken: account.accessToken,
+          refreshToken: account.refreshToken,
+          tokenExpiresAt: account.tokenExpiresAt,
+          isActive: account.isActive ?? true,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    return upserted;
   }
 
   async getMetaBusinessAccountsByUser(userId: string): Promise<MetaBusinessAccount[]> {
@@ -245,15 +270,26 @@ export class DatabaseStorage implements IStorage {
     const [created] = await db
       .insert(metaAdAccounts)
       .values([account])
+      .returning();
+    return created;
+  }
+
+  async upsertMetaAdAccount(account: InsertMetaAdAccount): Promise<MetaAdAccount> {
+    const [upserted] = await db
+      .insert(metaAdAccounts)
+      .values([account])
       .onConflictDoUpdate({
-        target: metaAdAccounts.id,
+        target: [metaAdAccounts.businessAccountId, metaAdAccounts.accountId],
         set: {
-          ...account,
+          accountName: account.accountName,
+          currency: account.currency,
+          timezone: account.timezone,
+          isActive: account.isActive ?? true,
           updatedAt: new Date(),
         },
       })
       .returning();
-    return created;
+    return upserted;
   }
 
   async getMetaAdAccountsByBusiness(businessAccountId: string): Promise<MetaAdAccount[]> {
@@ -303,6 +339,34 @@ export class DatabaseStorage implements IStorage {
       .from(metaAdAccounts)
       .where(eq(metaAdAccounts.id, id));
     return account;
+  }
+
+  // User ad account selection
+  async updateUserSelectedAdAccount(userId: string, adAccountId: string): Promise<void> {
+    await db
+      .update(users)
+      .set({ selectedAdAccountId: adAccountId, updatedAt: new Date() })
+      .where(eq(users.id, userId));
+  }
+
+  async getUserSelectedAdAccount(userId: string): Promise<MetaAdAccount | undefined> {
+    const [result] = await db
+      .select({
+        id: metaAdAccounts.id,
+        businessAccountId: metaAdAccounts.businessAccountId,
+        accountId: metaAdAccounts.accountId,
+        accountName: metaAdAccounts.accountName,
+        currency: metaAdAccounts.currency,
+        timezone: metaAdAccounts.timezone,
+        isActive: metaAdAccounts.isActive,
+        lastSyncAt: metaAdAccounts.lastSyncAt,
+        createdAt: metaAdAccounts.createdAt,
+        updatedAt: metaAdAccounts.updatedAt,
+      })
+      .from(users)
+      .innerJoin(metaAdAccounts, eq(users.selectedAdAccountId, metaAdAccounts.id))
+      .where(eq(users.id, userId));
+    return result;
   }
 
   // Campaign operations

@@ -33,6 +33,7 @@ export const users = pgTable("users", {
   firstName: varchar("first_name"),
   lastName: varchar("last_name"),
   profileImageUrl: varchar("profile_image_url"),
+  selectedAdAccountId: varchar("selected_ad_account_id"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });
@@ -69,6 +70,7 @@ export const metaAdAccounts = pgTable("meta_ad_accounts", {
 }, (table) => [
   index("idx_ad_accounts_business").on(table.businessAccountId),
   index("idx_ad_accounts_last_sync").on(table.lastSyncAt),
+  unique("unique_business_account").on(table.businessAccountId, table.accountId),
 ]);
 
 // Campaigns table
