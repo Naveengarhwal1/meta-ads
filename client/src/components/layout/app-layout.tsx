@@ -51,9 +51,11 @@ export function AppLayout({ children }: AppLayoutProps) {
           </div>
           
           {/* Ad Account Selector */}
-          {adAccounts.length > 0 && (
-            <div className="flex items-center gap-2">
-              <Building2 className="h-4 w-4 text-muted-foreground" />
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-muted-foreground" />
+            {isLoading ? (
+              <span className="text-sm text-muted-foreground">Loading accounts...</span>
+            ) : adAccounts.length > 0 ? (
               <Select
                 value={selectedAdAccount?.id || ""}
                 onValueChange={(value) => {
@@ -76,8 +78,10 @@ export function AppLayout({ children }: AppLayoutProps) {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-          )}
+            ) : (
+              <span className="text-sm text-muted-foreground">No ad accounts found</span>
+            )}
+          </div>
           
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs">
