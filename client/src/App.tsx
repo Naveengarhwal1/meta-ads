@@ -12,6 +12,16 @@ import AdAccounts from "@/pages/ad-accounts";
 import AccountSetup from "@/pages/account-setup";
 import Creatives from "@/pages/creatives";
 import TestCreativeAnalysis from "@/pages/test-creative-analysis";
+import ImageVisualTheme from "@/pages/insights/image/visual-theme";
+import CoreMessage from "@/pages/insights/image/core-message";
+import KeyVisualElements from "@/pages/insights/image/key-elements";
+import ContentStructure from "@/pages/insights/image/content-structure";
+import PrimaryTargetAudience from "@/pages/insights/image/target-audience";
+import VideoInsights from "@/pages/insights/video";
+import Fatigue from "@/pages/fatigue";
+import Fixer from "@/pages/fixer";
+import StaticCreatives from "@/pages/creatives/static";
+import VideoCreatives from "@/pages/creatives/video";
 import NotFound from "@/pages/not-found";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import TermsOfService from "@/pages/terms-of-service";
@@ -36,6 +46,16 @@ function Router() {
             <Route path="/account-setup" component={AccountSetup} />
             <Route path="/creatives" component={Creatives} />
             <Route path="/test-creative-analysis" component={TestCreativeAnalysis} />
+            <Route path="/fatigue" component={Fatigue} />
+            <Route path="/fixer" component={Fixer} />
+            <Route path="/insights/image/visual-theme" component={ImageVisualTheme} />
+            <Route path="/insights/image/core-message" component={CoreMessage} />
+            <Route path="/insights/image/key-elements" component={KeyVisualElements} />
+            <Route path="/insights/image/content-structure" component={ContentStructure} />
+            <Route path="/insights/image/target-audience" component={PrimaryTargetAudience} />
+            <Route path="/insights/video" component={VideoInsights} />
+            <Route path="/creatives/static" component={StaticCreatives} />
+            <Route path="/creatives/video" component={VideoCreatives} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms-of-service" component={TermsOfService} />
           </>
