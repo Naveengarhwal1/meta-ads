@@ -189,6 +189,22 @@ The application is designed to scale horizontally with stateless backend service
   - Sortable columns for easy data analysis
 - **Technical**: Uses TanStack Table v8 for performant data handling
 
+### Ad Account Selector in Header - COMPLETED ✅
+- **Enhancement**: Added ad account selector dropdown in the header for filtering all reports
+- **Problem Solved**: Users needed to filter all reports based on selected ad account
+- **Implementation**:
+  - Created AdAccountContext to manage selected ad account state globally
+  - Added dropdown selector in app header showing all connected ad accounts
+  - Integrated with existing ad accounts API
+  - Persists selection in localStorage for better UX
+  - All insights pages now filter data based on selected account
+- **User Experience**: 
+  - Select ad account from dropdown in header
+  - All reports/insights automatically filter based on selection
+  - Selection persists across page refreshes
+  - Shows account name with building icon in header
+- **Technical**: Uses React Context for state management, TanStack Query for data fetching
+
 ## Recent Changes (Jan 31, 2025)
 
 ### Automatic Creative Analysis with Gemini AI - COMPLETED ✅

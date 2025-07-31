@@ -1,9 +1,17 @@
 import React from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
+import { useAdAccount } from '@/contexts/AdAccountContext';
 import { Sidebar } from './sidebar';
 import { Badge } from '@/components/ui/badge';
-import { Activity } from 'lucide-react';
+import { Activity, ChevronsUpDown, Building2 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -12,6 +20,7 @@ interface AppLayoutProps {
 export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const { isAuthenticated } = useAuth();
+  const { selectedAdAccount, setSelectedAdAccount, adAccounts, isLoading } = useAdAccount();
 
   if (!isAuthenticated) {
     return <>{children}</>;
@@ -40,6 +49,36 @@ export function AppLayout({ children }: AppLayoutProps) {
               </span>
             </div>
           </div>
+          
+          {/* Ad Account Selector */}
+          {adAccounts.length > 0 && (
+            <div className="flex items-center gap-2">
+              <Building2 className="h-4 w-4 text-muted-foreground" />
+              <Select
+                value={selectedAdAccount?.id || ""}
+                onValueChange={(value) => {
+                  const account = adAccounts.find(acc => acc.id === value);
+                  if (account) {
+                    setSelectedAdAccount(account);
+                  }
+                }}
+              >
+                <SelectTrigger className="w-[250px]">
+                  <SelectValue placeholder="Select an ad account">
+                    {selectedAdAccount ? selectedAdAccount.name : "Select an ad account"}
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {adAccounts.map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          
           <div className="flex items-center gap-2">
             <Badge variant="outline" className="text-xs">
               Free Plan

@@ -6,6 +6,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface CreativeData {
   id: string;
@@ -21,6 +22,7 @@ interface CreativeData {
 }
 
 export default function ImageVisualTheme() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
@@ -32,7 +34,8 @@ export default function ImageVisualTheme() {
 
   // Mock data for now - will be replaced with real API call
   const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/image/visual-theme'],
+    queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
     queryFn: async () => {
       // Mock data
       return [
