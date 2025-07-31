@@ -10,6 +10,7 @@ import { MetaGraphAPI } from "./services/metaGraphApi";
 import { exportService } from './services/exportService';
 import { z } from "zod";
 import { insertMetaAdAccountSchema } from "@shared/schema";
+import * as path from "path";
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
@@ -526,6 +527,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching available metrics:", error);
       res.status(500).json({ message: "Failed to fetch available metrics" });
+    }
+  });
+
+  // Creative analysis endpoint
+  app.post('/api/creatives/:creativeId/analyze', isAuthenticated, async (req: any, res) => {
+    try {
+      const { creativeId } = req.params;
+      const { adAccountName, productLine, targetMarket, performanceGoals } = req.body;
+      const userId = req.user.claims.sub;
+      
+      // Get the creative from database
+      const creative = await storage.getCreative(creativeId);
+      if (!creative) {
+        return res.status(404).json({ message: "Creative not found" });
+      }
+      
+      // Verify user has access to this creative
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === creative.adAccountId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this creative" });
+      }
+      
+      // Determine asset URL and type
+      const assetUrl = creative.videoUrl || creative.imageUrl;
+      if (!assetUrl) {
+        return res.status(400).json({ message: "Creative has no asset URL" });
+      }
+      
+      const { analyzeCreative, downloadAsset, detectAssetType, cleanupAsset } = await import("./services/geminiAnalysis");
+      
+      // Create temp file path
+      const tempDir = '/tmp';
+      const fileName = `creative_${creativeId}_${Date.now()}`;
+      const assetPath = path.join(tempDir, fileName);
+      
+      try {
+        // Download the asset
+        await downloadAsset(assetUrl, assetPath);
+        
+        // Detect asset type
+        const assetType = detectAssetType(assetPath);
+        
+        // Prepare context
+        const context = {
+          adAccountName: adAccountName || creative.name || "Unknown",
+          productLine,
+          targetMarket,
+          performanceGoals
+        };
+        
+        // Analyze the creative
+        const analysis = await analyzeCreative(assetPath, assetType, context);
+        
+        // Store the analysis result in AI insights
+        const insight = await storage.createAiInsight({
+          userId,
+          adAccountId: creative.adAccountId,
+          type: 'creative_analysis',
+          title: `Creative Analysis: ${creative.name || creativeId}`,
+          description: JSON.stringify(analysis, null, 2),
+          confidence: 0.95,
+          impact: 'high',
+          actionable: true,
+          metadata: {
+            creativeId,
+            assetType,
+            analysis
+          }
+        });
+        
+        res.json({
+          insight,
+          analysis
+        });
+        
+      } finally {
+        // Clean up temporary file
+        await cleanupAsset(assetPath);
+      }
+      
+    } catch (error) {
+      console.error("Error analyzing creative:", error);
+      res.status(500).json({ message: "Failed to analyze creative" });
     }
   });
 
