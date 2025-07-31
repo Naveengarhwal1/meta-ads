@@ -23,6 +23,7 @@ import Fatigue from "@/pages/fatigue";
 import Fixer from "@/pages/fixer";
 import StaticCreatives from "@/pages/creatives/static";
 import VideoCreatives from "@/pages/creatives/video";
+import DebugAccounts from "@/pages/debug-accounts";
 import NotFound from "@/pages/not-found";
 import PrivacyPolicy from "@/pages/privacy-policy";
 import TermsOfService from "@/pages/terms-of-service";
@@ -57,6 +58,7 @@ function Router() {
             <Route path="/insights/video" component={VideoInsights} />
             <Route path="/creatives/static" component={StaticCreatives} />
             <Route path="/creatives/video" component={VideoCreatives} />
+            <Route path="/debug-accounts" component={DebugAccounts} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms-of-service" component={TermsOfService} />
           </>
