@@ -27,22 +27,24 @@ class ETLPipeline {
     creativeId: string, 
     assetUrl: string, 
     adAccountId: string, 
-    context: { adAccountName: string }
+    context: { adAccountName: string },
+    isVideo: boolean = false
   ): Promise<void> {
     try {
-      const { analyzeCreative, downloadAsset, detectAssetType, cleanupAsset } = await import("./geminiAnalysis");
+      const { analyzeCreative, downloadAsset, cleanupAsset } = await import("./geminiAnalysis");
       
-      // Create temp file path
+      // Create temp file path with proper extension
       const tempDir = fs.mkdtempSync(path.join('/tmp', 'creative-'));
-      const fileName = `creative_${creativeId}_${Date.now()}`;
+      const extension = isVideo ? '.mp4' : '.jpg'; // Add extension for proper detection
+      const fileName = `creative_${creativeId}_${Date.now()}${extension}`;
       const assetPath = path.join(tempDir, fileName);
       
       try {
         // Download the asset
         await downloadAsset(assetUrl, assetPath);
         
-        // Detect asset type
-        const assetType = detectAssetType(assetPath);
+        // Use the passed asset type directly
+        const assetType = isVideo ? "video" : "image";
         
         // Analyze the creative
         const analysis = await analyzeCreative(assetPath, assetType, context);
@@ -610,7 +612,8 @@ class ETLPipeline {
           const assetUrl = data.video_url || data.image_url;
           if (assetUrl && process.env.GEMINI_API_KEY) {
             try {
-              await this.analyzeCreativeAutomatically(data.id, assetUrl, adAccountId, accountContext);
+              const isVideo = !!data.video_url; // Check if it's a video creative
+              await this.analyzeCreativeAutomatically(data.id, assetUrl, adAccountId, accountContext, isVideo);
             } catch (error) {
               // Don't fail the sync if analysis fails
               console.error(`Failed to analyze creative ${data.id}:`, error);

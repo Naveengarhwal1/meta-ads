@@ -65,7 +65,27 @@ export async function analyzeCreative(
 
     // Read the asset file
     const assetBytes = fs.readFileSync(assetPath);
-    const mimeType = assetType === "video" ? "video/mp4" : "image/jpeg";
+    
+    // Determine MIME type based on file extension for better accuracy
+    let mimeType: string;
+    if (assetType === "video") {
+      const ext = path.extname(assetPath).toLowerCase();
+      switch (ext) {
+        case '.mp4': mimeType = "video/mp4"; break;
+        case '.mov': mimeType = "video/quicktime"; break;
+        case '.avi': mimeType = "video/x-msvideo"; break;
+        case '.webm': mimeType = "video/webm"; break;
+        default: mimeType = "video/mp4"; // Default to mp4
+      }
+    } else {
+      const ext = path.extname(assetPath).toLowerCase();
+      switch (ext) {
+        case '.png': mimeType = "image/png"; break;
+        case '.gif': mimeType = "image/gif"; break;
+        case '.webp': mimeType = "image/webp"; break;
+        default: mimeType = "image/jpeg"; // Default to jpeg
+      }
+    }
     
     // Build context string
     const contextString = `
