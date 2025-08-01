@@ -108,6 +108,7 @@ export interface IStorage {
   upsertAd(ad: InsertAd): Promise<Ad>;
   getAdsByAdSet(adSetId: string): Promise<Ad[]>;
   getAdsByAdAccount(adAccountId: string): Promise<Ad[]>;
+  getAdsByCreative(creativeId: string): Promise<string[]>;
   getAd(id: string): Promise<Ad | undefined>;
   updateAdSyncTime(id: string): Promise<void>;
 
@@ -131,6 +132,7 @@ export interface IStorage {
   createAiInsight(insight: InsertAiInsight): Promise<AiInsight>;
   getAiInsightsByUser(userId: string, limit?: number): Promise<AiInsight[]>;
   getAiInsightsByAdAccount(adAccountId: string, limit?: number): Promise<AiInsight[]>;
+  getAiInsightsByCreative(creativeId: string): Promise<AiInsight[]>;
   updateAiInsightBookmark(id: string, isBookmarked: boolean): Promise<void>;
   archiveAiInsight(id: string): Promise<void>;
 
@@ -531,6 +533,14 @@ export class DatabaseStorage implements IStorage {
       .orderBy(desc(ads.updatedTime));
   }
 
+  async getAdsByCreative(creativeId: string): Promise<string[]> {
+    const results = await db
+      .select({ id: ads.id })
+      .from(ads)
+      .where(eq(ads.creativeId, creativeId));
+    return results.map(ad => ad.id);
+  }
+
   async getAd(id: string): Promise<Ad | undefined> {
     const [ad] = await db
       .select()
@@ -712,6 +722,17 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(aiInsights.adAccountId, adAccountId), eq(aiInsights.isArchived, false)))
       .orderBy(desc(aiInsights.createdAt))
       .limit(limit);
+  }
+
+  async getAiInsightsByCreative(creativeId: string): Promise<AiInsight[]> {
+    return await db
+      .select()
+      .from(aiInsights)
+      .where(and(
+        eq(aiInsights.isArchived, false),
+        sql`metadata->>'creativeId' = ${creativeId}`
+      ))
+      .orderBy(desc(aiInsights.createdAt));
   }
 
   async updateAiInsightBookmark(id: string, isBookmarked: boolean): Promise<void> {

@@ -32,39 +32,9 @@ export default function ImageVisualTheme() {
     { id: "conversions", label: "Conversions" },
   ]);
 
-  // Mock data for now - will be replaced with real API call
-  const { data: tableData = [] } = useQuery({
+  const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
     queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
     enabled: !!selectedAdAccount,
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          name: "Infographic/Process-Flow",
-          description: "Visual focus on flows, charts, diagrams illustrating processes or data movement",
-          theme: "🎨 Visual Theme & Mood",
-          clicks: 3674,
-          impressions: 125000,
-          ctr: 2.94,
-          cpc: 0.45,
-          spend: 1653.30,
-          conversions: 8,
-        },
-        {
-          id: "2",
-          name: "Corporate/Professional",
-          description: "Clean, formal and brand-oriented design targeting businesses/accounts",
-          theme: "🎨 Visual Theme & Mood",
-          clicks: 215,
-          impressions: 18500,
-          ctr: 1.16,
-          cpc: 0.82,
-          spend: 176.30,
-          conversions: 1,
-        },
-      ] as CreativeData[];
-    }
   });
 
   const columns: ColumnDef<CreativeData>[] = [
@@ -156,11 +126,25 @@ export default function ImageVisualTheme() {
 
       {/* Data Table */}
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          groupBy={["theme"]}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading visual theme insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No visual theme insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["theme"]}
+          />
+        )}
       </div>
     </div>
   );

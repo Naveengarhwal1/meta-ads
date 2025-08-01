@@ -5,6 +5,7 @@ import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter"
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, MessageSquare } from "lucide-react";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface MessageData {
   id: string;
@@ -20,6 +21,7 @@ interface MessageData {
 }
 
 export default function CoreMessage() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
@@ -29,37 +31,9 @@ export default function CoreMessage() {
     { id: "spend", label: "Spend" },
   ]);
 
-  const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/image/core-message'],
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          message: "Save Time & Money",
-          description: "Focus on efficiency and cost savings as primary value proposition",
-          category: "Core Message",
-          clicks: 8234,
-          impressions: 285000,
-          ctr: 2.89,
-          conversions: 156,
-          cost_per_conversion: 12.45,
-          spend: 1942.20,
-        },
-        {
-          id: "2",
-          message: "Boost Productivity",
-          description: "Emphasizing productivity gains and workflow improvements",
-          category: "Core Message",
-          clicks: 5621,
-          impressions: 198000,
-          ctr: 2.84,
-          conversions: 98,
-          cost_per_conversion: 15.32,
-          spend: 1501.36,
-        },
-      ] as MessageData[];
-    }
+  const { data: tableData = [], isLoading } = useQuery<MessageData[]>({
+    queryKey: ['/api/insights/image/core-message', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
   });
 
   const columns: ColumnDef<MessageData>[] = [
@@ -153,11 +127,25 @@ export default function CoreMessage() {
       />
 
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          groupBy={["category"]}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading core message insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No core message insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["category"]}
+          />
+        )}
       </div>
     </div>
   );

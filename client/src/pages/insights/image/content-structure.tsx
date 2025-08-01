@@ -5,6 +5,7 @@ import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter"
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, FileText } from "lucide-react";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface ContentData {
   id: string;
@@ -20,6 +21,7 @@ interface ContentData {
 }
 
 export default function ContentStructure() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
@@ -29,49 +31,9 @@ export default function ContentStructure() {
     { id: "spend", label: "Spend" },
   ]);
 
-  const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/image/content-structure'],
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          structure: "Problem-Solution Format",
-          description: "Presents a problem followed by the solution",
-          category: "Content Structure",
-          clicks: 6543,
-          impressions: 189000,
-          ctr: 3.46,
-          cpc: 0.42,
-          conversions: 124,
-          spend: 2748.06,
-        },
-        {
-          id: "2",
-          structure: "Feature List Layout",
-          description: "Bullet points or visual list of key features",
-          category: "Content Structure",
-          clicks: 4321,
-          impressions: 156000,
-          ctr: 2.77,
-          cpc: 0.38,
-          conversions: 89,
-          spend: 1641.98,
-        },
-        {
-          id: "3",
-          structure: "Testimonial Format",
-          description: "Customer quotes and social proof elements",
-          category: "Content Structure",
-          clicks: 3876,
-          impressions: 134000,
-          ctr: 2.89,
-          cpc: 0.45,
-          conversions: 76,
-          spend: 1744.20,
-        },
-      ] as ContentData[];
-    }
+  const { data: tableData = [], isLoading } = useQuery<ContentData[]>({
+    queryKey: ['/api/insights/image/content-structure', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
   });
 
   const columns: ColumnDef<ContentData>[] = [
@@ -165,11 +127,25 @@ export default function ContentStructure() {
       />
 
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          groupBy={["category"]}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading content structure insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No content structure insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["category"]}
+          />
+        )}
       </div>
     </div>
   );

@@ -6,6 +6,7 @@ import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface VideoCreativeData {
   id: string;
@@ -28,6 +29,7 @@ interface VideoCreativeData {
 }
 
 export default function VideoInsights() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "video_views", label: "Video Views" },
     { id: "video_25_percent_views", label: "25% Views" },
@@ -40,48 +42,9 @@ export default function VideoInsights() {
     { id: "spend", label: "Spend" },
   ]);
 
-  // Mock data for now - will be replaced with real API call
-  const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/video'],
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          name: "Product Demo Video",
-          description: "30-second product demonstration with voiceover",
-          duration: 30,
-          clicks: 4532,
-          impressions: 185000,
-          video_views: 125000,
-          video_25_percent_views: 98000,
-          video_50_percent_views: 76000,
-          video_75_percent_views: 52000,
-          video_100_percent_views: 38000,
-          avg_watch_time: 18.5,
-          ctr: 2.45,
-          cpc: 0.38,
-          spend: 1722.16,
-        },
-        {
-          id: "2",
-          name: "Customer Testimonial",
-          description: "Real customer sharing their success story",
-          duration: 45,
-          clicks: 2156,
-          impressions: 95000,
-          video_views: 68000,
-          video_25_percent_views: 58000,
-          video_50_percent_views: 42000,
-          video_75_percent_views: 28000,
-          video_100_percent_views: 18000,
-          avg_watch_time: 22.3,
-          ctr: 2.27,
-          cpc: 0.42,
-          spend: 905.52,
-        },
-      ] as VideoCreativeData[];
-    }
+  const { data: tableData = [], isLoading } = useQuery<VideoCreativeData[]>({
+    queryKey: ['/api/insights/video', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
   });
 
   const columns: ColumnDef<VideoCreativeData>[] = [
@@ -188,30 +151,56 @@ export default function VideoInsights() {
 
       {/* Data Table */}
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading video insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No video insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <>
+            <DataTable
+              columns={columns}
+              data={tableData}
+            />
 
-        {/* Summary Stats */}
-        <div className="mt-6 grid grid-cols-4 gap-4">
-          <div className="p-4 rounded-lg border">
-            <div className="text-sm text-muted-foreground">Total Videos</div>
-            <div className="text-2xl font-bold">{tableData.length}</div>
-          </div>
-          <div className="p-4 rounded-lg border">
-            <div className="text-sm text-muted-foreground">Avg Completion Rate</div>
-            <div className="text-2xl font-bold">30.4%</div>
-          </div>
-          <div className="p-4 rounded-lg border">
-            <div className="text-sm text-muted-foreground">Total Video Views</div>
-            <div className="text-2xl font-bold">193K</div>
-          </div>
-          <div className="p-4 rounded-lg border">
-            <div className="text-sm text-muted-foreground">Avg Watch Time</div>
-            <div className="text-2xl font-bold">20.4s</div>
-          </div>
-        </div>
+            {/* Summary Stats */}
+            <div className="mt-6 grid grid-cols-4 gap-4">
+              <div className="p-4 rounded-lg border">
+                <div className="text-sm text-muted-foreground">Total Videos</div>
+                <div className="text-2xl font-bold">{tableData.length}</div>
+              </div>
+              <div className="p-4 rounded-lg border">
+                <div className="text-sm text-muted-foreground">Avg Completion Rate</div>
+                <div className="text-2xl font-bold">
+                  {tableData.length > 0 
+                    ? `${((tableData.reduce((sum, item) => sum + (item.video_100_percent_views / item.video_views), 0) / tableData.length) * 100).toFixed(1)}%`
+                    : '0%'}
+                </div>
+              </div>
+              <div className="p-4 rounded-lg border">
+                <div className="text-sm text-muted-foreground">Total Video Views</div>
+                <div className="text-2xl font-bold">
+                  {tableData.reduce((sum, item) => sum + item.video_views, 0).toLocaleString()}
+                </div>
+              </div>
+              <div className="p-4 rounded-lg border">
+                <div className="text-sm text-muted-foreground">Avg Watch Time</div>
+                <div className="text-2xl font-bold">
+                  {tableData.length > 0 
+                    ? `${(tableData.reduce((sum, item) => sum + item.avg_watch_time, 0) / tableData.length).toFixed(1)}s`
+                    : '0s'}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     </div>
   );

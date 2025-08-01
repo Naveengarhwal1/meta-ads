@@ -562,6 +562,203 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Image Insights API endpoints
+  app.get('/api/insights/image/visual-theme', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get creatives with AI insights for this ad account
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      
+      // Get AI insights for these creatives
+      const creativesWithInsights = [];
+      for (const creative of creatives) {
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const visualThemeInsight = insights.find((i: AiInsight) => 
+          i.type === 'creative_analysis' && 
+          i.metadata?.analysisType === 'visual_theme'
+        );
+
+        if (visualThemeInsight) {
+          // Get performance metrics for this creative
+          const adIds = await storage.getAdsByCreative(creative.id);
+          let totalMetrics = {
+            impressions: 0,
+            clicks: 0,
+            spend: 0,
+            conversions: 0,
+            cpc: 0,
+            ctr: 0
+          };
+
+          for (const adId of adIds) {
+            const adInsights = await storage.getInsightsByAd(adId);
+            if (adInsights.length > 0) {
+              const latest = adInsights[0]; // Most recent insight
+              totalMetrics.impressions += latest.impressions || 0;
+              totalMetrics.clicks += latest.clicks || 0;
+              totalMetrics.spend += parseFloat(latest.spend || '0');
+              totalMetrics.conversions += latest.conversions || 0;
+            }
+          }
+
+          // Calculate derived metrics
+          totalMetrics.ctr = totalMetrics.impressions > 0 
+            ? (totalMetrics.clicks / totalMetrics.impressions) * 100 
+            : 0;
+          totalMetrics.cpc = totalMetrics.clicks > 0 
+            ? totalMetrics.spend / totalMetrics.clicks 
+            : 0;
+
+          creativesWithInsights.push({
+            id: creative.id,
+            name: visualThemeInsight.title || creative.name,
+            description: visualThemeInsight.description || '',
+            theme: 'Visual Theme & Mood',
+            ...totalMetrics
+          });
+        }
+      }
+
+      res.json(creativesWithInsights);
+    } catch (error) {
+      console.error("Error fetching visual theme insights:", error);
+      res.status(500).json({ message: "Failed to fetch visual theme insights" });
+    }
+  });
+
+  app.get('/api/insights/image/core-message', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Similar logic but filter for core_message analysis type
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching core message insights:", error);
+      res.status(500).json({ message: "Failed to fetch core message insights" });
+    }
+  });
+
+  app.get('/api/insights/image/key-elements', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching key elements insights:", error);
+      res.status(500).json({ message: "Failed to fetch key elements insights" });
+    }
+  });
+
+  app.get('/api/insights/image/content-structure', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching content structure insights:", error);
+      res.status(500).json({ message: "Failed to fetch content structure insights" });
+    }
+  });
+
+  app.get('/api/insights/image/target-audience', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching target audience insights:", error);
+      res.status(500).json({ message: "Failed to fetch target audience insights" });
+    }
+  });
+
+  app.get('/api/insights/video', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get video creatives with insights
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      const videoCreatives = creatives.filter(c => c.videoUrl);
+      
+      res.json([]);
+    } catch (error) {
+      console.error("Error fetching video insights:", error);
+      res.status(500).json({ message: "Failed to fetch video insights" });
+    }
+  });
+
   // Creative analysis endpoint
   app.post('/api/creatives/:creativeId/analyze', isAuthenticated, async (req: any, res) => {
     try {

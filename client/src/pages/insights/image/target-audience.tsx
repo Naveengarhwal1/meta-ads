@@ -5,6 +5,7 @@ import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter"
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, Users } from "lucide-react";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface AudienceData {
   id: string;
@@ -20,6 +21,7 @@ interface AudienceData {
 }
 
 export default function PrimaryTargetAudience() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
@@ -29,49 +31,9 @@ export default function PrimaryTargetAudience() {
     { id: "spend", label: "Spend" },
   ]);
 
-  const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/image/target-audience'],
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          audience: "Small Business Owners",
-          description: "Entrepreneurs and SMB decision makers",
-          category: "Primary Target Audience",
-          clicks: 8765,
-          impressions: 234000,
-          ctr: 3.75,
-          conversions: 234,
-          conversion_rate: 2.67,
-          spend: 3456.78,
-        },
-        {
-          id: "2",
-          audience: "Marketing Professionals",
-          description: "Digital marketers and growth managers",
-          category: "Primary Target Audience",
-          clicks: 6543,
-          impressions: 198000,
-          ctr: 3.31,
-          conversions: 187,
-          conversion_rate: 2.86,
-          spend: 2987.65,
-        },
-        {
-          id: "3",
-          audience: "Enterprise Teams",
-          description: "Large company stakeholders and teams",
-          category: "Primary Target Audience",
-          clicks: 4321,
-          impressions: 156000,
-          ctr: 2.77,
-          conversions: 98,
-          conversion_rate: 2.27,
-          spend: 2134.56,
-        },
-      ] as AudienceData[];
-    }
+  const { data: tableData = [], isLoading } = useQuery<AudienceData[]>({
+    queryKey: ['/api/insights/image/target-audience', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
   });
 
   const columns: ColumnDef<AudienceData>[] = [
@@ -166,11 +128,25 @@ export default function PrimaryTargetAudience() {
       />
 
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          groupBy={["category"]}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading target audience insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No target audience insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["category"]}
+          />
+        )}
       </div>
     </div>
   );

@@ -5,6 +5,7 @@ import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter"
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
 import { ArrowUpDown, Target } from "lucide-react";
+import { useAdAccount } from "@/contexts/AdAccountContext";
 
 interface ElementData {
   id: string;
@@ -20,6 +21,7 @@ interface ElementData {
 }
 
 export default function KeyVisualElements() {
+  const { selectedAdAccount } = useAdAccount();
   const [selectedMetrics, setSelectedMetrics] = useState([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
@@ -29,49 +31,9 @@ export default function KeyVisualElements() {
     { id: "spend", label: "Spend" },
   ]);
 
-  const { data: tableData = [] } = useQuery({
-    queryKey: ['/api/insights/image/key-elements'],
-    queryFn: async () => {
-      // Mock data
-      return [
-        {
-          id: "1",
-          element: "Call-to-Action Button",
-          description: "Prominent CTA buttons with contrasting colors",
-          category: "Key Visual Elements",
-          clicks: 12543,
-          impressions: 345000,
-          ctr: 3.64,
-          engagement_rate: 4.2,
-          video_views: 0,
-          spend: 2834.50,
-        },
-        {
-          id: "2",
-          element: "Human Faces",
-          description: "Close-up shots of people using the product",
-          category: "Key Visual Elements",
-          clicks: 9876,
-          impressions: 298000,
-          ctr: 3.31,
-          engagement_rate: 3.8,
-          video_views: 0,
-          spend: 2156.30,
-        },
-        {
-          id: "3",
-          element: "Product Screenshots",
-          description: "Direct UI screenshots showing key features",
-          category: "Key Visual Elements",
-          clicks: 7234,
-          impressions: 256000,
-          ctr: 2.83,
-          engagement_rate: 3.1,
-          video_views: 0,
-          spend: 1987.45,
-        },
-      ] as ElementData[];
-    }
+  const { data: tableData = [], isLoading } = useQuery<ElementData[]>({
+    queryKey: ['/api/insights/image/key-elements', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
   });
 
   const columns: ColumnDef<ElementData>[] = [
@@ -165,11 +127,25 @@ export default function KeyVisualElements() {
       />
 
       <div className="p-6">
-        <DataTable
-          columns={columns}
-          data={tableData}
-          groupBy={["category"]}
-        />
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading key visual elements insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 text-muted-foreground">
+            No key visual elements insights available. Please sync your ad account data first.
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["category"]}
+          />
+        )}
       </div>
     </div>
   );
