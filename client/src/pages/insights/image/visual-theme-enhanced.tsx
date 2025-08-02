@@ -42,12 +42,18 @@ interface CreativeData {
 }
 
 // Format numbers with commas
-function formatNumber(num: number): string {
+function formatNumber(num: number | undefined | null): string {
+  if (num === undefined || num === null || isNaN(num)) {
+    return '0';
+  }
   return num.toLocaleString('en-US');
 }
 
 // Format currency
-function formatCurrency(amount: number): string {
+function formatCurrency(amount: number | undefined | null): string {
+  if (amount === undefined || amount === null || isNaN(amount)) {
+    return '$0.00';
+  }
   return new Intl.NumberFormat('en-US', {
     style: 'currency',
     currency: 'USD',
@@ -57,7 +63,10 @@ function formatCurrency(amount: number): string {
 }
 
 // Format percentage
-function formatPercentage(value: number): string {
+function formatPercentage(value: number | undefined | null): string {
+  if (value === undefined || value === null || isNaN(value)) {
+    return '0.00%';
+  }
   return `${value.toFixed(2)}%`;
 }
 
@@ -254,7 +263,7 @@ export default function ImageVisualThemeEnhanced() {
         } else if (metric.id === "conversionRate") {
           return formatPercentage(value);
         } else if (metric.id === "frequency" || metric.id === "roas") {
-          return value.toFixed(2);
+          return value !== undefined && value !== null ? value.toFixed(2) : '0.00';
         } else if (metric.id === "impressions" || metric.id === "clicks" || metric.id === "conversions" || metric.id === "reach") {
           return formatNumber(value);
         }
