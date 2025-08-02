@@ -9,6 +9,14 @@ Aura AI is a full-stack web application providing AI-powered analytics and insig
 - Implemented advanced filtering: date-range, theme multi-select, CTR threshold slider
 - Added thumbnail lightbox preview and bulk actions
 - Enhanced accessibility with WCAG compliance and semantic markup
+- Fixed date range filtering to properly support range selection with dual month view
+- Resolved formatting errors for undefined/null values in metrics display
+- Implemented 4 new Image AI Insights pages using enhanced table design:
+  * Core Message/Benefit Highlighted Analysis
+  * Key Visual Elements Analysis
+  * Content Structure Analysis
+  * Primary Target Audience Appeal Analysis
+- All new pages include dynamic filtering, metric selection, and lightbox image preview
 
 ## User Preferences
 - Preferred communication style: Simple, everyday language.
