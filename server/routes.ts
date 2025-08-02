@@ -594,17 +594,35 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Get creatives with AI insights for this ad account
       const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      console.log(`Found ${creatives.length} creatives for ad account ${adAccountId}`);
       
       // Get AI insights for these creatives
       const creativesWithInsights = [];
       for (const creative of creatives) {
         const insights = await storage.getAiInsightsByCreative(creative.id);
-        const visualThemeInsight = insights.find((i: AiInsight) => 
-          i.type === 'creative_analysis' && 
-          i.metadata?.analysisType === 'visual_theme'
+        console.log(`Creative ${creative.id} has ${insights.length} insights`);
+        
+        // Look for any creative analysis insight
+        const creativeAnalysis = insights.find((i: AiInsight) => 
+          i.type === 'creative_analysis'
         );
 
-        if (visualThemeInsight) {
+        if (creativeAnalysis) {
+          console.log(`Found creative analysis for ${creative.id}:`, creativeAnalysis.metadata);
+          
+          // Extract visual theme from the analysis
+          let visualTheme = 'Unknown Theme';
+          let themeDescription = '';
+          
+          // Check if analysis contains visual theme data
+          if (creativeAnalysis.metadata?.analysis) {
+            const analysis = creativeAnalysis.metadata.analysis;
+            if (analysis.visual_theme_and_mood) {
+              visualTheme = analysis.visual_theme_and_mood.tag || 'Unknown Theme';
+              themeDescription = analysis.visual_theme_and_mood.explanation || '';
+            }
+          }
+
           // Get performance metrics for this creative
           const adIds = await storage.getAdsByCreative(creative.id);
           let totalMetrics = {
@@ -637,14 +655,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
           creativesWithInsights.push({
             id: creative.id,
-            name: visualThemeInsight.title || creative.name,
-            description: visualThemeInsight.description || '',
-            theme: 'Visual Theme & Mood',
+            name: visualTheme,
+            description: themeDescription || creativeAnalysis.description || '',
+            theme: visualTheme,
             ...totalMetrics
           });
         }
       }
 
+      console.log(`Returning ${creativesWithInsights.length} creatives with visual theme insights`);
       res.json(creativesWithInsights);
     } catch (error) {
       console.error("Error fetching visual theme insights:", error);
@@ -1006,6 +1025,42 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting custom metric:", error);
       res.status(500).json({ message: "Failed to delete custom metric" });
+    }
+  });
+
+  // Debug endpoint to check AI insights structure
+  app.get('/api/debug/ai-insights/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get all AI insights for this ad account
+      const insights = await storage.getAiInsightsByAdAccount(adAccountId);
+      
+      // Get creatives for context
+      const creatives = await storage.getCreativesByAdAccount(adAccountId);
+      
+      res.json({
+        totalInsights: insights.length,
+        insightTypes: [...new Set(insights.map((i: AiInsight) => i.type))],
+        creativesCount: creatives.length,
+        sampleInsights: insights.slice(0, 3).map((i: AiInsight) => ({
+          id: i.id,
+          type: i.type,
+          title: i.title,
+          metadata: i.metadata
+        }))
+      });
+    } catch (error) {
+      console.error("Error in debug endpoint:", error);
+      res.status(500).json({ message: "Failed to fetch debug info" });
     }
   });
 

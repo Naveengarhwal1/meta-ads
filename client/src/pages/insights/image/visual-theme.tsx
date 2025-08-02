@@ -135,8 +135,38 @@ export default function ImageVisualTheme() {
             Loading visual theme insights...
           </div>
         ) : tableData.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground">
-            No visual theme insights available. Please sync your ad account data first.
+          <div className="text-center py-8 space-y-4">
+            <p className="text-muted-foreground">
+              No visual theme insights available. Please sync your ad account data first.
+            </p>
+            <Button
+              variant="outline"
+              onClick={async () => {
+                console.log('=== DEBUG CHECK ===');
+                try {
+                  // Check debug endpoint
+                  const debugResponse = await fetch(`/api/debug/ai-insights/${selectedAdAccount.id}`, {
+                    credentials: 'include'
+                  });
+                  const debugData = await debugResponse.json();
+                  console.log('Debug data:', debugData);
+                  
+                  // Check visual theme endpoint
+                  const themeResponse = await fetch(`/api/insights/image/visual-theme?adAccountId=${selectedAdAccount.id}`, {
+                    credentials: 'include'
+                  });
+                  const themeData = await themeResponse.json();
+                  console.log('Visual theme data:', themeData);
+                  
+                  alert(`Debug Check Complete!\n\nCreatives: ${debugData.creativesCount}\nAI Insights: ${debugData.totalInsights}\nInsight Types: ${debugData.insightTypes?.join(', ') || 'None'}\n\nCheck browser console for details.`);
+                } catch (error) {
+                  console.error('Debug check failed:', error);
+                  alert('Debug check failed. Check browser console for details.');
+                }
+              }}
+            >
+              Debug Check
+            </Button>
           </div>
         ) : (
           <DataTable
