@@ -4,7 +4,7 @@ import { DataTable } from "@/components/ui/data-table";
 import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter";
 import { ColumnDef } from "@tanstack/react-table";
 import { Button } from "@/components/ui/button";
-import { ArrowUpDown, Eye } from "lucide-react";
+import { ArrowUpDown, Eye, Plus } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useAdAccount } from "@/contexts/AdAccountContext";
 import { Lightbox } from "@/components/ui/lightbox";
@@ -14,6 +14,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 
 interface CreativeData {
   id: string;
@@ -66,6 +73,19 @@ export default function ImageVisualThemeEnhanced() {
   ]);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState({ src: "", alt: "" });
+  const [addMetricOpen, setAddMetricOpen] = useState(false);
+
+  // All available metrics
+  const allMetrics = [
+    { id: "clicks", label: "Clicks" },
+    { id: "impressions", label: "Impressions" },
+    { id: "ctr", label: "CTR" },
+    { id: "cpc", label: "CPC" },
+    { id: "cpm", label: "CPM" },
+    { id: "spend", label: "Spend" },
+    { id: "conversions", label: "Conversions" },
+    { id: "conversionRate", label: "Conversion Rate" },
+  ];
 
   const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
     queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
@@ -171,6 +191,10 @@ export default function ImageVisualThemeEnhanced() {
           return formatPercentage(value);
         } else if (metric.id === "cpc" || metric.id === "spend") {
           return formatCurrency(value);
+        } else if (metric.id === "cpm") {
+          return formatCurrency(value);
+        } else if (metric.id === "conversionRate") {
+          return formatPercentage(value);
         } else if (metric.id === "impressions" || metric.id === "clicks" || metric.id === "conversions") {
           return formatNumber(value);
         }
@@ -222,11 +246,63 @@ export default function ImageVisualThemeEnhanced() {
       />
 
       {/* Metric Chips */}
-      <MetricChips
-        metrics={selectedMetrics}
-        onRemove={handleRemoveMetric}
-        onAdd={() => console.log("Add metric")}
-      />
+      <div className="px-6 py-3 border-b">
+        <div className="flex items-center gap-2 flex-wrap">
+          {selectedMetrics.map((metric) => (
+            <Badge
+              key={metric.id}
+              variant="secondary"
+              className="flex items-center gap-1 px-3 py-1"
+            >
+              {metric.label}
+              <button
+                onClick={() => handleRemoveMetric(metric.id)}
+                className="ml-1 hover:text-destructive"
+                aria-label={`Remove ${metric.label}`}
+              >
+                ×
+              </button>
+            </Badge>
+          ))}
+          <Popover open={addMetricOpen} onOpenChange={setAddMetricOpen}>
+            <PopoverTrigger asChild>
+              <Button variant="outline" size="sm" className="h-7">
+                <Plus className="h-3 w-3 mr-1" />
+                Add metric
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent className="w-56 p-3">
+              <div className="space-y-2">
+                <h4 className="font-medium text-sm mb-2">Select Metrics</h4>
+                {allMetrics
+                  .filter(metric => !selectedMetrics.some(selected => selected.id === metric.id))
+                  .map((metric) => (
+                    <div key={metric.id} className="flex items-center space-x-2">
+                      <Checkbox
+                        id={metric.id}
+                        onCheckedChange={(checked) => {
+                          if (checked) {
+                            setSelectedMetrics([...selectedMetrics, metric]);
+                            setAddMetricOpen(false);
+                          }
+                        }}
+                      />
+                      <Label
+                        htmlFor={metric.id}
+                        className="text-sm font-normal cursor-pointer flex-1"
+                      >
+                        {metric.label}
+                      </Label>
+                    </div>
+                  ))}
+                {allMetrics.filter(metric => !selectedMetrics.some(selected => selected.id === metric.id)).length === 0 && (
+                  <p className="text-sm text-muted-foreground">All metrics are already selected</p>
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
 
       {/* Data Table */}
       <div className="p-6">
@@ -248,7 +324,6 @@ export default function ImageVisualThemeEnhanced() {
           <DataTable
             columns={columns}
             data={tableData}
-            groupBy={["theme"]}
           />
         )}
       </div>
