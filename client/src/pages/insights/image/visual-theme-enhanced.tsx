@@ -84,12 +84,14 @@ export default function ImageVisualThemeEnhanced() {
 
   // Fetch available metrics from API
   const { data: allMetrics = [] } = useQuery<Metric[]>({
-    queryKey: ['/api/metrics/available'],
+    queryKey: ['/api/available-metrics', selectedAdAccount?.id],
     queryFn: async () => {
-      const response = await fetch('/api/metrics/available');
+      if (!selectedAdAccount?.id) return [];
+      const response = await fetch(`/api/available-metrics/${selectedAdAccount.id}`);
       if (!response.ok) throw new Error('Failed to fetch available metrics');
       return response.json();
-    }
+    },
+    enabled: !!selectedAdAccount?.id
   });
 
   const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({

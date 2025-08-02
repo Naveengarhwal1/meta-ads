@@ -575,31 +575,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Available metrics endpoint
-  app.get('/api/metrics/available', isAuthenticated, async (req: any, res) => {
-    try {
-      // Define available metrics with their configuration
-      const availableMetrics = [
-        { id: "clicks", label: "Clicks", type: "number", category: "engagement" },
-        { id: "impressions", label: "Impressions", type: "number", category: "reach" },
-        { id: "ctr", label: "CTR", type: "percentage", category: "engagement" },
-        { id: "cpc", label: "CPC", type: "currency", category: "cost" },
-        { id: "cpm", label: "CPM", type: "currency", category: "cost" },
-        { id: "spend", label: "Spend", type: "currency", category: "cost" },
-        { id: "conversions", label: "Conversions", type: "number", category: "conversion" },
-        { id: "conversionRate", label: "Conversion Rate", type: "percentage", category: "conversion" },
-        { id: "reach", label: "Reach", type: "number", category: "reach" },
-        { id: "frequency", label: "Frequency", type: "decimal", category: "reach" },
-        { id: "costPerConversion", label: "Cost Per Conversion", type: "currency", category: "conversion" },
-        { id: "roas", label: "ROAS", type: "decimal", category: "conversion" },
-      ];
 
-      res.json(availableMetrics);
-    } catch (error) {
-      console.error('Error fetching available metrics:', error);
-      res.status(500).json({ error: 'Failed to fetch available metrics' });
-    }
-  });
 
   // Image Insights API endpoints
   app.get('/api/insights/image/visual-theme', isAuthenticated, async (req: any, res) => {
