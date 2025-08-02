@@ -94,6 +94,8 @@ class ETLPipeline {
     syncType: 'campaigns' | 'insights' | 'creatives' | 'audiences' | 'lead_forms' | 'business_assets' | 'enhanced_insights' | 'pixel_events' | 'pixel_stats' | 'custom_conversions' | 'full_sync' = 'full_sync',
     options: SyncOptions = {}
   ): Promise<SyncJob> {
+    console.log(`Starting sync - Type: ${syncType}, AdAccount: ${adAccountId}, User: ${userId}`);
+    
     // Check if sync is already running for this account
     const syncKey = `${adAccountId}-${syncType}`;
     if (this.activeSyncs.has(syncKey)) {
@@ -109,9 +111,17 @@ class ETLPipeline {
       metadata: options,
     });
 
+    console.log(`Created sync job ${syncJob.id} for ${syncType}`);
+
     // Start sync in background
     this.runSync(syncJob, options).catch(error => {
       console.error(`Sync job ${syncJob.id} failed:`, error);
+      // Update job status to failed
+      storage.updateSyncJob(syncJob.id, {
+        status: 'failed',
+        completedAt: new Date(),
+        error: error.message || 'Unknown error',
+      });
     });
 
     return syncJob;
@@ -120,6 +130,8 @@ class ETLPipeline {
   private async runSync(syncJob: SyncJob, options: SyncOptions): Promise<void> {
     const syncKey = `${syncJob.adAccountId}-${syncJob.jobType}`;
     this.activeSyncs.add(syncKey);
+
+    console.log(`RunSync started for job ${syncJob.id}, type: ${syncJob.jobType}`);
 
     try {
       // Update job status to running
@@ -131,11 +143,14 @@ class ETLPipeline {
       // Get ad account and business account info
       const adAccount = await storage.getMetaAdAccount(syncJob.adAccountId);
       if (!adAccount) {
+        console.error(`Ad account not found for ID: ${syncJob.adAccountId}`);
         throw new Error("Ad account not found");
       }
+      console.log(`Found ad account: ${adAccount.accountName} (${adAccount.accountId})`);
 
       // Get valid access token
       const accessToken = await getValidAccessToken(adAccount.businessAccountId);
+      console.log(`Got access token for business account: ${adAccount.businessAccountId}`);
 
       let recordsProcessed = 0;
 
@@ -572,12 +587,15 @@ class ETLPipeline {
   }
 
   private async syncCreatives(adAccountId: string, metaAdAccountId: string, accessToken: string): Promise<number> {
-    console.log(`Syncing creatives for ad account ${adAccountId}`);
+    console.log(`Syncing creatives for ad account ${adAccountId}, Meta account: ${metaAdAccountId}`);
     
     try {
       // Use Meta Graph API service based on meta-ads-mcp patterns
+      console.log(`Calling Meta API getAdCreatives with accountId: ${metaAdAccountId}`);
       const response = await metaGraphAPI.getAdCreatives(accessToken, metaAdAccountId, 500);
+      console.log(`Meta API response:`, JSON.stringify(response, null, 2));
       const creatives = response.data || [];
+      console.log(`Found ${creatives.length} creatives from Meta API`);
       
       let processedCount = 0;
       
