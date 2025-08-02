@@ -281,16 +281,61 @@ export default function CreativesPage() {
             ) : (
               <div className="col-span-full text-center py-8">
                 <p className="text-muted-foreground mb-4">No creatives found. Sync your ad account to load creatives.</p>
-                <Button onClick={handleSync} disabled={isSyncing}>
-                  {isSyncing ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Syncing...
-                    </>
-                  ) : (
-                    'Sync Ad Account'
-                  )}
-                </Button>
+                <div className="space-y-4">
+                  <Button onClick={handleSync} disabled={isSyncing}>
+                    {isSyncing ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Syncing...
+                      </>
+                    ) : (
+                      'Sync Ad Account'
+                    )}
+                  </Button>
+                  
+                  <div className="mt-4">
+                    <Button 
+                      variant="outline" 
+                      onClick={async () => {
+                        console.log('=== DIAGNOSTIC TEST ===');
+                        console.log('Selected Ad Account:', selectedAdAccount);
+                        
+                        // Test 1: Check authentication
+                        try {
+                          const authResponse = await fetch('/api/auth/user', { credentials: 'include' });
+                          console.log('Auth check:', authResponse.status, await authResponse.json());
+                        } catch (e) {
+                          console.error('Auth check failed:', e);
+                        }
+                        
+                        // Test 2: Test sync endpoint
+                        if (selectedAdAccount) {
+                          try {
+                            const syncUrl = `/api/meta/ad-accounts/${selectedAdAccount.id}/sync`;
+                            console.log('Testing sync URL:', syncUrl);
+                            const syncResponse = await fetch(syncUrl, {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              credentials: 'include',
+                              body: JSON.stringify({ syncType: 'full_sync' })
+                            });
+                            const syncData = await syncResponse.json();
+                            console.log('Sync test response:', syncResponse.status, syncData);
+                          } catch (e) {
+                            console.error('Sync test failed:', e);
+                          }
+                        }
+                        
+                        toast({
+                          title: "Diagnostic Complete",
+                          description: "Check browser console for results (F12 → Console)"
+                        });
+                      }}
+                    >
+                      Run Diagnostic Test
+                    </Button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
