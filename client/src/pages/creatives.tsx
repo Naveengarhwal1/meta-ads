@@ -85,6 +85,9 @@ export default function CreativesPage() {
   };
 
   const handleSync = async () => {
+    console.log('handleSync called');
+    console.log('selectedAdAccount:', selectedAdAccount);
+    
     if (!selectedAdAccount) {
       toast({
         title: "No ad account selected",
@@ -95,8 +98,11 @@ export default function CreativesPage() {
     }
 
     setIsSyncing(true);
+    const syncUrl = `/api/meta/ad-accounts/${selectedAdAccount.id}/sync`;
+    console.log('Sync URL:', syncUrl);
+    
     try {
-      const response = await fetch(`/api/meta/ad-accounts/${selectedAdAccount.id}/sync`, {
+      const response = await fetch(syncUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -107,8 +113,12 @@ export default function CreativesPage() {
         }),
       });
 
+      console.log('Sync response status:', response.status);
+      const responseData = await response.json();
+      console.log('Sync response data:', responseData);
+
       if (!response.ok) {
-        throw new Error('Failed to start sync');
+        throw new Error(responseData.message || 'Failed to start sync');
       }
 
       toast({
@@ -118,6 +128,7 @@ export default function CreativesPage() {
 
       // Poll for updates after a delay
       setTimeout(() => {
+        console.log('Invalidating queries after sync...');
         queryClient.invalidateQueries({ queryKey: ['/api/creatives', selectedAdAccount.id] });
         queryClient.invalidateQueries({ queryKey: ['/api/ai-insights', selectedAdAccount.id] });
       }, 5000);
@@ -125,7 +136,7 @@ export default function CreativesPage() {
       console.error('Sync error:', error);
       toast({
         title: "Sync failed",
-        description: "Failed to sync ad account data. Please try again.",
+        description: error instanceof Error ? error.message : "Failed to sync ad account data. Please try again.",
         variant: "destructive",
       });
     } finally {

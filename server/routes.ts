@@ -161,12 +161,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post('/api/meta/ad-accounts/:accountId/sync', isAuthenticated, async (req: any, res) => {
     try {
+      console.log('=== SYNC ENDPOINT CALLED ===');
       const userId = req.user.claims.sub;
       const { accountId } = req.params;
       const { syncType = 'full_sync' } = req.body;
+      
+      console.log('Sync request details:', {
+        userId,
+        accountId,
+        syncType,
+        body: req.body
+      });
 
       // Validate user has access to this ad account
       const account = await storage.getMetaAdAccount(accountId);
+      console.log('Found ad account:', account ? 'Yes' : 'No');
       if (!account) {
         return res.status(404).json({ message: "Ad account not found" });
       }
@@ -174,12 +183,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Check if user owns this account
       const userAccounts = await storage.getMetaAdAccountsByUser(userId);
       const hasAccess = userAccounts.some(acc => acc.id === accountId);
+      console.log('User has access:', hasAccess);
       if (!hasAccess) {
         return res.status(403).json({ message: "Access denied to this ad account" });
       }
 
       // Start sync job
+      console.log('Starting ETL sync...');
       const syncJob = await etlPipeline.startSync(userId, accountId, syncType);
+      console.log('Sync job created:', syncJob);
+      
       res.json({ 
         message: "Sync started successfully",
         jobId: syncJob.id,
@@ -187,7 +200,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
     } catch (error) {
       console.error("Error starting sync:", error);
-      res.status(500).json({ message: "Failed to start sync" });
+      res.status(500).json({ message: "Failed to start sync", error: error instanceof Error ? error.message : 'Unknown error' });
     }
   });
 
