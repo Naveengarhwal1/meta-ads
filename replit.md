@@ -22,6 +22,33 @@ Aura AI is a full-stack web application providing AI-powered analytics and insig
   * Data retrieval endpoints with full filtering support (by theme/message/elements/structure/audience, campaign, ad set, media type, date range)
   * Performance metrics aggregation from associated ads (impressions, clicks, spend, conversions, CTR, CPC)
 
+## Recent Changes (August 2, 2025 - Meta API Integration)
+- **Complete Meta Ads API Integration via Mastra**: Replicated all 40+ Meta Ads MCP tools in Mastra framework
+- **Tool Categories Implemented**:
+  * Account tools: get_ad_accounts, get_account_info
+  * Campaign tools: get_campaigns, get_campaign_details, create_campaign, update_campaign
+  * Ad Set tools: get_adsets, get_adset_details, create_adset, update_adset
+  * Ad tools: get_ads, get_ad_details, create_ad, update_ad, get_ad_creatives
+  * Insights tools: get_insights with custom breakdowns and date ranges
+  * Targeting tools: search_interests, get_interest_suggestions, validate_interests, search_behaviors, search_demographics, search_geo_locations
+  * Creative tools: upload_ad_image, create_ad_creative, get_account_pages, get_ad_image, save_ad_image_locally
+  * Authentication tools: get_login_link
+  * Budget tools: create_budget_schedule
+  * Ads Library tools: search_ads_archive
+  * Duplication tools: duplicate_campaign, duplicate_adset, duplicate_ad
+  * Report tools: generate_report
+  * Deep research tools: search_meta_ads_data, fetch_meta_ads_record
+- **Copilot Enhancement**: Integrated Meta API access with intelligent data source selection
+  * Copilot now determines when to use Meta API vs database based on query context
+  * Real-time data queries automatically use Meta API
+  * Targeting option searches leverage Meta's search APIs
+  * Creative uploads and campaign modifications handled through API
+- **Architecture Updates**:
+  * Created meta-ads-tools.ts and meta-ads-advanced-tools.ts with all tool implementations
+  * Built metaAdsAgent.ts as a Mastra agent for Meta API orchestration
+  * Enhanced copilotService.ts with analyzeDataWithMetaApi method for intelligent routing
+  * Access token management integrated with existing Meta Business Account authentication
+
 ## User Preferences
 - Preferred communication style: Simple, everyday language.
 - UI Theme: Keep the existing light theme (no dark theme implementation needed)

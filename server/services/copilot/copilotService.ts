@@ -1,8 +1,9 @@
 import { Agent } from '@mastra/core';
 import { openai } from '@ai-sdk/openai';
 import { db } from '../../db';
-import { adInsights, ads, campaigns, adSets, creatives } from '../../../shared/schema';
+import { adInsights, ads, campaigns, adSets, creatives, metaAdAccounts, metaBusinessAccounts } from '../../../shared/schema';
 import { eq, sql, and, gte, lte, desc, asc } from 'drizzle-orm';
+import { metaAdsAgentService } from '../mastra/metaAdsAgent';
 
 interface ClarificationQuestion {
   id: string;
@@ -109,7 +110,7 @@ export class CopilotService {
       }
 
       // If no clarifications needed, proceed with data analysis
-      return this.analyzeData(query, context);
+      return this.analyzeDataWithMetaApi(query, context);
     } catch (error) {
       console.error('Error processing query:', error);
       throw new Error('Failed to process your query. Please try again.');
@@ -127,7 +128,7 @@ export class CopilotService {
       clarifications
     };
 
-    return this.analyzeData(originalQuery, enhancedContext);
+    return this.analyzeDataWithMetaApi(originalQuery, enhancedContext);
   }
 
   private async analyzeData(query: string, context: QueryContext | Partial<QueryContext>) {
@@ -335,5 +336,122 @@ export class CopilotService {
     }
     
     return suggestions;
+  }
+
+  // Determine if query requires Meta API access
+  private async shouldUseMetaApi(query: string): Promise<boolean> {
+    const metaApiKeywords = [
+      'real-time', 'current', 'latest', 'now', 'today',
+      'create', 'update', 'modify', 'duplicate',
+      'targeting options', 'interests', 'behaviors', 'demographics',
+      'upload', 'image', 'creative',
+      'ads library', 'competitors',
+      'detailed breakdown', 'custom report',
+      'all campaigns', 'all ads', 'complete list'
+    ];
+    
+    const lowerQuery = query.toLowerCase();
+    return metaApiKeywords.some(keyword => lowerQuery.includes(keyword));
+  }
+
+  // Get Meta access token for the ad account
+  private async getMetaAccessToken(adAccountId: string): Promise<string | null> {
+    try {
+      const account = await db
+        .select({
+          accessToken: metaBusinessAccounts.accessToken
+        })
+        .from(metaAdAccounts)
+        .innerJoin(metaBusinessAccounts, eq(metaAdAccounts.businessAccountId, metaBusinessAccounts.id))
+        .where(eq(metaAdAccounts.id, adAccountId))
+        .limit(1);
+      
+      return account[0]?.accessToken || null;
+    } catch (error) {
+      console.error('Error fetching Meta access token:', error);
+      return null;
+    }
+  }
+
+  // Execute Meta API call through the agent
+  private async executeMetaApiCall(
+    toolName: string,
+    params: any,
+    adAccountId: string
+  ): Promise<any> {
+    const accessToken = await this.getMetaAccessToken(adAccountId);
+    if (!accessToken) {
+      throw new Error('No Meta access token found for this ad account');
+    }
+
+    try {
+      const result = await metaAdsAgentService.executeMetaApiCall(
+        toolName,
+        params,
+        accessToken
+      );
+      return result;
+    } catch (error: any) {
+      console.error(`Meta API call failed for ${toolName}:`, error);
+      throw new Error(`Failed to fetch data from Meta API: ${error.message}`);
+    }
+  }
+
+  // Enhanced analyze data method that can use Meta API
+  async analyzeDataWithMetaApi(query: string, context: QueryContext) {
+    try {
+      // Check if we need Meta API data
+      const useMetaApi = await this.shouldUseMetaApi(query);
+      
+      if (useMetaApi) {
+        // Determine which Meta API tools to use
+        const apiAnalysis = await metaAdsAgentService.analyzeWithMetaData(query, context);
+        
+        // Example: If query asks for targeting options
+        if (query.toLowerCase().includes('targeting') && query.toLowerCase().includes('interests')) {
+          const interests = await this.executeMetaApiCall(
+            'search_interests',
+            { query: context.clarifications?.interest_keyword || 'fitness', limit: 25 },
+            context.adAccountId
+          );
+          
+          return {
+            type: 'insights',
+            query,
+            insights: `Based on your search, here are relevant interest targeting options:\n${JSON.stringify(interests, null, 2)}`,
+            dataSource: 'meta_api',
+            data: interests
+          };
+        }
+        
+        // Example: If query asks for real-time campaign data
+        if (query.toLowerCase().includes('real-time') || query.toLowerCase().includes('current')) {
+          const campaigns = await this.executeMetaApiCall(
+            'get_campaigns',
+            { 
+              accountId: context.adAccountId.replace('act_', ''),
+              status: 'ACTIVE',
+              limit: 50
+            },
+            context.adAccountId
+          );
+          
+          return {
+            type: 'insights',
+            query,
+            insights: `Here's the real-time campaign data from Meta:\n${JSON.stringify(campaigns, null, 2)}`,
+            dataSource: 'meta_api',
+            data: campaigns
+          };
+        }
+      }
+      
+      // Fall back to database analysis
+      return this.analyzeData(query, context);
+    } catch (error) {
+      console.error('Error analyzing with Meta API:', error);
+      // Fall back to database if Meta API fails
+      return this.analyzeData(query, context);
+    }
   }
 }
