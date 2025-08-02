@@ -27,6 +27,9 @@ interface FilterConfig {
   groupBy?: FilterOption[];
   breakdownBy?: FilterOption[];
   mediaType?: FilterOption[];
+  visualTheme?: FilterOption[];
+  campaigns?: FilterOption[];
+  adSets?: FilterOption[];
   customFilters?: {
     label: string;
     options: FilterOption[];
@@ -38,6 +41,9 @@ interface FilterBarProps {
   onGroupByChange?: (value: string) => void;
   onBreakdownChange?: (value: string) => void;
   onMediaTypeChange?: (value: string) => void;
+  onVisualThemeChange?: (value: string) => void;
+  onCampaignChange?: (value: string) => void;
+  onAdSetChange?: (value: string) => void;
   onDateRangeChange?: (start: Date | undefined, end: Date | undefined) => void;
   onAddFilter?: () => void;
 }
@@ -47,6 +53,9 @@ export function DataTableFilter({
   onGroupByChange,
   onBreakdownChange,
   onMediaTypeChange,
+  onVisualThemeChange,
+  onCampaignChange,
+  onAdSetChange,
   onDateRangeChange,
   onAddFilter,
 }: FilterBarProps) {
@@ -114,6 +123,63 @@ export function DataTableFilter({
             </SelectTrigger>
             <SelectContent>
               {config.mediaType.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Visual Theme */}
+      {config.visualTheme && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Theme</span>
+          <Select onValueChange={onVisualThemeChange}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="All Themes" />
+            </SelectTrigger>
+            <SelectContent>
+              {config.visualTheme.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Campaign */}
+      {config.campaigns && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Campaign</span>
+          <Select onValueChange={onCampaignChange}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="All Campaigns" />
+            </SelectTrigger>
+            <SelectContent>
+              {config.campaigns.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
+
+      {/* Ad Set */}
+      {config.adSets && (
+        <div className="flex items-center gap-2">
+          <span className="text-sm text-muted-foreground">Ad Set</span>
+          <Select onValueChange={onAdSetChange}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="All Ad Sets" />
+            </SelectTrigger>
+            <SelectContent>
+              {config.adSets.map((option) => (
                 <SelectItem key={option.value} value={option.value}>
                   {option.label}
                 </SelectItem>

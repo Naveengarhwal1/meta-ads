@@ -81,6 +81,18 @@ export default function ImageVisualThemeEnhanced() {
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState({ src: "", alt: "" });
   const [addMetricOpen, setAddMetricOpen] = useState(false);
+  
+  // Filter states
+  const [filters, setFilters] = useState({
+    groupBy: "",
+    breakdown: "none",
+    mediaType: "all",
+    visualTheme: "all",
+    campaign: "all",
+    adSet: "all",
+    dateFrom: undefined as Date | undefined,
+    dateTo: undefined as Date | undefined,
+  });
 
   // Fetch available metrics from API
   const { data: allMetrics = [] } = useQuery<Metric[]>({
@@ -94,11 +106,50 @@ export default function ImageVisualThemeEnhanced() {
     enabled: !!selectedAdAccount?.id
   });
 
+  // Fetch filter options from API
+  const { data: filterOptions } = useQuery({
+    queryKey: ['/api/filter-options/visual-theme', selectedAdAccount?.id],
+    queryFn: async () => {
+      if (!selectedAdAccount?.id) return null;
+      const response = await fetch(`/api/filter-options/visual-theme/${selectedAdAccount.id}`);
+      if (!response.ok) throw new Error('Failed to fetch filter options');
+      return response.json();
+    },
+    enabled: !!selectedAdAccount?.id
+  });
+
+  // Build query params from filters
+  const buildQueryParams = () => {
+    const params = new URLSearchParams();
+    params.append('adAccountId', selectedAdAccount?.id || '');
+    
+    if (filters.visualTheme && filters.visualTheme !== 'all') {
+      params.append('visualTheme', filters.visualTheme);
+    }
+    if (filters.campaign && filters.campaign !== 'all') {
+      params.append('campaign', filters.campaign);
+    }
+    if (filters.adSet && filters.adSet !== 'all') {
+      params.append('adSet', filters.adSet);
+    }
+    if (filters.mediaType && filters.mediaType !== 'all') {
+      params.append('mediaType', filters.mediaType);
+    }
+    if (filters.dateFrom) {
+      params.append('dateFrom', filters.dateFrom.toISOString());
+    }
+    if (filters.dateTo) {
+      params.append('dateTo', filters.dateTo.toISOString());
+    }
+    
+    return params.toString();
+  };
+
   const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
-    queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
+    queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id, filters],
     enabled: !!selectedAdAccount,
     queryFn: async () => {
-      const response = await fetch(`/api/insights/image/visual-theme?adAccountId=${selectedAdAccount?.id}`);
+      const response = await fetch(`/api/insights/image/visual-theme?${buildQueryParams()}`);
       if (!response.ok) throw new Error('Failed to fetch visual theme insights');
       const data = await response.json();
       
@@ -222,7 +273,7 @@ export default function ImageVisualThemeEnhanced() {
       { value: "campaign", label: "Campaign" },
       { value: "ad_set", label: "Ad Set" },
     ],
-    breakdownBy: [
+    breakdownBy: filterOptions?.breakdowns || [
       { value: "none", label: "None" },
       { value: "age", label: "Age" },
       { value: "gender", label: "Gender" },
@@ -230,9 +281,19 @@ export default function ImageVisualThemeEnhanced() {
     ],
     mediaType: [
       { value: "all", label: "All" },
-      { value: "image", label: "Image" },
-      { value: "video", label: "Video" },
-      { value: "carousel", label: "Carousel" },
+      ...(filterOptions?.mediaTypes || [])
+    ],
+    visualTheme: [
+      { value: "all", label: "All Themes" },
+      ...(filterOptions?.visualThemes || [])
+    ],
+    campaigns: [
+      { value: "all", label: "All Campaigns" },
+      ...(filterOptions?.campaigns || [])
+    ],
+    adSets: [
+      { value: "all", label: "All Ad Sets" },
+      ...(filterOptions?.adSets || [])
     ],
   };
 
@@ -249,9 +310,13 @@ export default function ImageVisualThemeEnhanced() {
       {/* Filters */}
       <DataTableFilter
         config={filterConfig}
-        onGroupByChange={(value) => console.log("Group by:", value)}
-        onBreakdownChange={(value) => console.log("Breakdown:", value)}
-        onMediaTypeChange={(value) => console.log("Media type:", value)}
+        onGroupByChange={(value) => setFilters(prev => ({ ...prev, groupBy: value }))}
+        onBreakdownChange={(value) => setFilters(prev => ({ ...prev, breakdown: value }))}
+        onMediaTypeChange={(value) => setFilters(prev => ({ ...prev, mediaType: value }))}
+        onVisualThemeChange={(value) => setFilters(prev => ({ ...prev, visualTheme: value }))}
+        onCampaignChange={(value) => setFilters(prev => ({ ...prev, campaign: value }))}
+        onAdSetChange={(value) => setFilters(prev => ({ ...prev, adSet: value }))}
+        onDateRangeChange={(start, end) => setFilters(prev => ({ ...prev, dateFrom: start, dateTo: end }))}
       />
 
       {/* Metric Chips */}
