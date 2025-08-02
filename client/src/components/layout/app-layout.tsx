@@ -71,7 +71,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 <SelectContent>
                   {adAccounts.map((account) => (
                     <SelectItem key={account.id} value={account.id}>
-                      {account.name}
+                      {account.name || account.accountName || 'Unnamed Account'}
                     </SelectItem>
                   ))}
                 </SelectContent>
