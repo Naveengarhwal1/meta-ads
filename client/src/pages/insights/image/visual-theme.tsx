@@ -35,6 +35,11 @@ export default function ImageVisualTheme() {
   const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
     queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
     enabled: !!selectedAdAccount,
+    queryFn: async () => {
+      const response = await fetch(`/api/insights/image/visual-theme?adAccountId=${selectedAdAccount?.id}`);
+      if (!response.ok) throw new Error('Failed to fetch visual theme insights');
+      return response.json();
+    }
   });
 
   const columns: ColumnDef<CreativeData>[] = [

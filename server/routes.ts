@@ -658,7 +658,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             name: visualTheme,
             description: themeDescription || creativeAnalysis.description || '',
             theme: visualTheme,
-            ...totalMetrics
+            impressions: totalMetrics.impressions,
+            clicks: totalMetrics.clicks,
+            spend: totalMetrics.spend,
+            conversions: totalMetrics.conversions,
+            cpc: totalMetrics.cpc,
+            ctr: totalMetrics.ctr
           });
         }
       }
