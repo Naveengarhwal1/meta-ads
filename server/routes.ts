@@ -835,10 +835,93 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Filter options for Core Message
+  app.get('/api/filter-options/core-message/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get unique core messages from creatives with AI insights
+      const creatives = await storage.getCreativesByAdAccount(adAccountId);
+      const coreMessages = new Set<string>();
+      const campaigns = new Set<{ id: string; name: string }>();
+      const adSets = new Set<{ id: string; name: string }>();
+      const mediaTypes = new Set<string>();
+
+      for (const creative of creatives) {
+        // Get core message from AI insights
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find(i => i.type === 'creative_analysis');
+        
+        if (creativeAnalysis?.metadata?.analysis?.core_message_or_benefit_highlighted?.tag) {
+          coreMessages.add(creativeAnalysis.metadata.analysis.core_message_or_benefit_highlighted.tag);
+        }
+
+        // Get media type
+        if (creative.object_story_spec || creative.image_url) {
+          if (creative.video_id) {
+            mediaTypes.add('video');
+          } else if (creative.product_set_id) {
+            mediaTypes.add('carousel');
+          } else {
+            mediaTypes.add('image');
+          }
+        }
+
+        // Get associated campaigns and ad sets
+        const ads = await storage.getAdsByCreative(creative.id);
+        for (const adId of ads) {
+          const ad = await storage.getAd(adId);
+          if (ad) {
+            const adSet = await storage.getAdSet(ad.adSetId);
+            const adSetData = adSet || undefined;
+            const campaign = adSetData ? await storage.getCampaign(adSetData.campaignId) : undefined;
+            
+            if (campaign) {
+              campaigns.add({ id: campaign.id, name: campaign.name });
+            }
+            if (adSet) {
+              adSets.add({ id: adSet.id, name: adSet.name });
+            }
+          }
+        }
+      }
+
+      const filterOptions = {
+        coreMessages: Array.from(coreMessages).map(msg => ({ value: msg, label: msg })),
+        campaigns: Array.from(campaigns).map(c => ({ value: c.id, label: c.name })),
+        adSets: Array.from(adSets).map(a => ({ value: a.id, label: a.name })),
+        mediaTypes: Array.from(mediaTypes).map(type => ({ 
+          value: type, 
+          label: type.charAt(0).toUpperCase() + type.slice(1) 
+        })),
+        breakdowns: [
+          { value: "none", label: "None" },
+          { value: "age", label: "Age" },
+          { value: "gender", label: "Gender" },
+          { value: "platform", label: "Platform" },
+          { value: "device", label: "Device" },
+        ]
+      };
+
+      res.json(filterOptions);
+    } catch (error) {
+      console.error("Error fetching filter options:", error);
+      res.status(500).json({ message: "Failed to fetch filter options" });
+    }
+  });
+
   app.get('/api/insights/image/core-message', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { adAccountId } = req.query;
+      const { adAccountId, coreMessage, campaign, adSet, mediaType, dateFrom, dateTo } = req.query;
 
       if (!adAccountId) {
         return res.status(400).json({ message: "Ad account ID is required" });
@@ -851,18 +934,234 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied to this ad account" });
       }
 
-      // Similar logic but filter for core_message analysis type
-      res.json([]);
+      // Get creatives with AI insights for this ad account
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      const creativesWithInsights = [];
+      
+      for (const creative of creatives) {
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find((i: AiInsight) => i.type === 'creative_analysis');
+
+        if (creativeAnalysis) {
+          // Extract core message from the analysis
+          let message = 'Unknown Message';
+          let messageDescription = '';
+          
+          if (creativeAnalysis.metadata?.analysis?.core_message_or_benefit_highlighted) {
+            const coreMessageData = creativeAnalysis.metadata.analysis.core_message_or_benefit_highlighted;
+            message = coreMessageData.tag || 'Unknown Message';
+            messageDescription = coreMessageData.explanation || '';
+          }
+
+          // Get performance metrics
+          const adIds = await storage.getAdsByCreative(creative.id);
+          let totalMetrics = {
+            impressions: 0,
+            clicks: 0,
+            spend: 0,
+            conversions: 0,
+            cpc: 0,
+            ctr: 0
+          };
+
+          for (const adId of adIds) {
+            const adInsights = await storage.getInsightsByAd(adId);
+            if (adInsights.length > 0) {
+              const latest = adInsights[0];
+              totalMetrics.impressions += latest.impressions || 0;
+              totalMetrics.clicks += latest.clicks || 0;
+              totalMetrics.spend += parseFloat(latest.spend || '0');
+              totalMetrics.conversions += latest.conversions || 0;
+            }
+          }
+
+          // Calculate derived metrics
+          totalMetrics.ctr = totalMetrics.impressions > 0 
+            ? (totalMetrics.clicks / totalMetrics.impressions) * 100 
+            : 0;
+          totalMetrics.cpc = totalMetrics.clicks > 0 
+            ? totalMetrics.spend / totalMetrics.clicks 
+            : 0;
+
+          // Apply filters
+          let shouldInclude = true;
+
+          // Filter by core message
+          if (coreMessage && coreMessage !== 'all' && coreMessage !== message) {
+            shouldInclude = false;
+          }
+
+          // Filter by media type
+          if (mediaType && mediaType !== 'all') {
+            const isVideo = !!creative.videoUrl || !!creative.video_id;
+            const isCarousel = !!creative.product_set_id;
+            const creativeMediaType = isVideo ? 'video' : isCarousel ? 'carousel' : 'image';
+            if (creativeMediaType !== mediaType) {
+              shouldInclude = false;
+            }
+          }
+
+          // Filter by campaign or ad set
+          if ((campaign && campaign !== 'all') || (adSet && adSet !== 'all')) {
+            const adIds = await storage.getAdsByCreative(creative.id);
+            let foundMatch = false;
+            
+            for (const adId of adIds) {
+              const ad = await storage.getAd(adId);
+              if (ad) {
+                if (adSet && adSet !== 'all' && ad.adSetId !== adSet) {
+                  continue;
+                }
+                
+                if (campaign && campaign !== 'all') {
+                  const adSetData = await storage.getAdSet(ad.adSetId);
+                  if (!adSetData || adSetData.campaignId !== campaign) {
+                    continue;
+                  }
+                }
+                
+                foundMatch = true;
+                break;
+              }
+            }
+            
+            if (!foundMatch) {
+              shouldInclude = false;
+            }
+          }
+
+          // Apply date filter
+          if (dateFrom || dateTo) {
+            const createdAt = creative.createdTime ? new Date(creative.createdTime) : null;
+            if (createdAt) {
+              if (dateFrom && createdAt < new Date(dateFrom as string)) {
+                shouldInclude = false;
+              }
+              if (dateTo) {
+                const endDate = new Date(dateTo as string);
+                endDate.setDate(endDate.getDate() + 1);
+                if (createdAt >= endDate) {
+                  shouldInclude = false;
+                }
+              }
+            }
+          }
+
+          if (shouldInclude) {
+            creativesWithInsights.push({
+              id: creative.id,
+              name: message,
+              creativeName: creative.name || creative.title || `Creative ${creative.id}`,
+              imageUrl: creative.imageUrl || creative.thumbnailUrl,
+              videoUrl: creative.videoUrl,
+              description: messageDescription,
+              message: message,
+              impressions: totalMetrics.impressions,
+              clicks: totalMetrics.clicks,
+              spend: totalMetrics.spend,
+              conversions: totalMetrics.conversions,
+              cpc: totalMetrics.cpc,
+              ctr: totalMetrics.ctr,
+              createdTime: creative.createdTime
+            });
+          }
+        }
+      }
+
+      res.json(creativesWithInsights);
     } catch (error) {
       console.error("Error fetching core message insights:", error);
       res.status(500).json({ message: "Failed to fetch core message insights" });
     }
   });
 
+  // Filter options for Key Elements
+  app.get('/api/filter-options/key-elements/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get unique key elements from creatives with AI insights
+      const creatives = await storage.getCreativesByAdAccount(adAccountId);
+      const keyElements = new Set<string>();
+      const campaigns = new Set<{ id: string; name: string }>();
+      const adSets = new Set<{ id: string; name: string }>();
+      const mediaTypes = new Set<string>();
+
+      for (const creative of creatives) {
+        // Get key elements from AI insights
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find(i => i.type === 'creative_analysis');
+        
+        if (creativeAnalysis?.metadata?.analysis?.key_visual_elements?.tag) {
+          keyElements.add(creativeAnalysis.metadata.analysis.key_visual_elements.tag);
+        }
+
+        // Get media type
+        if (creative.object_story_spec || creative.image_url) {
+          if (creative.video_id) {
+            mediaTypes.add('video');
+          } else if (creative.product_set_id) {
+            mediaTypes.add('carousel');
+          } else {
+            mediaTypes.add('image');
+          }
+        }
+
+        // Get associated campaigns and ad sets
+        const ads = await storage.getAdsByCreative(creative.id);
+        for (const adId of ads) {
+          const ad = await storage.getAd(adId);
+          if (ad) {
+            const adSet = await storage.getAdSet(ad.adSetId);
+            const adSetData = adSet || undefined;
+            const campaign = adSetData ? await storage.getCampaign(adSetData.campaignId) : undefined;
+            
+            if (campaign) {
+              campaigns.add({ id: campaign.id, name: campaign.name });
+            }
+            if (adSet) {
+              adSets.add({ id: adSet.id, name: adSet.name });
+            }
+          }
+        }
+      }
+
+      const filterOptions = {
+        keyElements: Array.from(keyElements).map(elem => ({ value: elem, label: elem })),
+        campaigns: Array.from(campaigns).map(c => ({ value: c.id, label: c.name })),
+        adSets: Array.from(adSets).map(a => ({ value: a.id, label: a.name })),
+        mediaTypes: Array.from(mediaTypes).map(type => ({ 
+          value: type, 
+          label: type.charAt(0).toUpperCase() + type.slice(1) 
+        })),
+        breakdowns: [
+          { value: "none", label: "None" },
+          { value: "age", label: "Age" },
+          { value: "gender", label: "Gender" },
+          { value: "platform", label: "Platform" },
+          { value: "device", label: "Device" },
+        ]
+      };
+
+      res.json(filterOptions);
+    } catch (error) {
+      console.error("Error fetching filter options:", error);
+      res.status(500).json({ message: "Failed to fetch filter options" });
+    }
+  });
+
   app.get('/api/insights/image/key-elements', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { adAccountId } = req.query;
+      const { adAccountId, keyElements, campaign, adSet, mediaType, dateFrom, dateTo } = req.query;
 
       if (!adAccountId) {
         return res.status(400).json({ message: "Ad account ID is required" });
@@ -875,17 +1174,234 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied to this ad account" });
       }
 
-      res.json([]);
+      // Get creatives with AI insights for this ad account
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      const creativesWithInsights = [];
+      
+      for (const creative of creatives) {
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find((i: AiInsight) => i.type === 'creative_analysis');
+
+        if (creativeAnalysis) {
+          // Extract key elements from the analysis
+          let elements = 'Unknown Elements';
+          let elementsDescription = '';
+          
+          if (creativeAnalysis.metadata?.analysis?.key_visual_elements) {
+            const keyElementsData = creativeAnalysis.metadata.analysis.key_visual_elements;
+            elements = keyElementsData.tag || 'Unknown Elements';
+            elementsDescription = keyElementsData.explanation || '';
+          }
+
+          // Get performance metrics
+          const adIds = await storage.getAdsByCreative(creative.id);
+          let totalMetrics = {
+            impressions: 0,
+            clicks: 0,
+            spend: 0,
+            conversions: 0,
+            cpc: 0,
+            ctr: 0
+          };
+
+          for (const adId of adIds) {
+            const adInsights = await storage.getInsightsByAd(adId);
+            if (adInsights.length > 0) {
+              const latest = adInsights[0];
+              totalMetrics.impressions += latest.impressions || 0;
+              totalMetrics.clicks += latest.clicks || 0;
+              totalMetrics.spend += parseFloat(latest.spend || '0');
+              totalMetrics.conversions += latest.conversions || 0;
+            }
+          }
+
+          // Calculate derived metrics
+          totalMetrics.ctr = totalMetrics.impressions > 0 
+            ? (totalMetrics.clicks / totalMetrics.impressions) * 100 
+            : 0;
+          totalMetrics.cpc = totalMetrics.clicks > 0 
+            ? totalMetrics.spend / totalMetrics.clicks 
+            : 0;
+
+          // Apply filters
+          let shouldInclude = true;
+
+          // Filter by key elements
+          if (keyElements && keyElements !== 'all' && keyElements !== elements) {
+            shouldInclude = false;
+          }
+
+          // Filter by media type
+          if (mediaType && mediaType !== 'all') {
+            const isVideo = !!creative.videoUrl || !!creative.video_id;
+            const isCarousel = !!creative.product_set_id;
+            const creativeMediaType = isVideo ? 'video' : isCarousel ? 'carousel' : 'image';
+            if (creativeMediaType !== mediaType) {
+              shouldInclude = false;
+            }
+          }
+
+          // Filter by campaign or ad set
+          if ((campaign && campaign !== 'all') || (adSet && adSet !== 'all')) {
+            const adIds = await storage.getAdsByCreative(creative.id);
+            let foundMatch = false;
+            
+            for (const adId of adIds) {
+              const ad = await storage.getAd(adId);
+              if (ad) {
+                if (adSet && adSet !== 'all' && ad.adSetId !== adSet) {
+                  continue;
+                }
+                
+                if (campaign && campaign !== 'all') {
+                  const adSetData = await storage.getAdSet(ad.adSetId);
+                  if (!adSetData || adSetData.campaignId !== campaign) {
+                    continue;
+                  }
+                }
+                
+                foundMatch = true;
+                break;
+              }
+            }
+            
+            if (!foundMatch) {
+              shouldInclude = false;
+            }
+          }
+
+          // Apply date filter
+          if (dateFrom || dateTo) {
+            const createdAt = creative.createdTime ? new Date(creative.createdTime) : null;
+            if (createdAt) {
+              if (dateFrom && createdAt < new Date(dateFrom as string)) {
+                shouldInclude = false;
+              }
+              if (dateTo) {
+                const endDate = new Date(dateTo as string);
+                endDate.setDate(endDate.getDate() + 1);
+                if (createdAt >= endDate) {
+                  shouldInclude = false;
+                }
+              }
+            }
+          }
+
+          if (shouldInclude) {
+            creativesWithInsights.push({
+              id: creative.id,
+              name: elements,
+              creativeName: creative.name || creative.title || `Creative ${creative.id}`,
+              imageUrl: creative.imageUrl || creative.thumbnailUrl,
+              videoUrl: creative.videoUrl,
+              description: elementsDescription,
+              elements: elements,
+              impressions: totalMetrics.impressions,
+              clicks: totalMetrics.clicks,
+              spend: totalMetrics.spend,
+              conversions: totalMetrics.conversions,
+              cpc: totalMetrics.cpc,
+              ctr: totalMetrics.ctr,
+              createdTime: creative.createdTime
+            });
+          }
+        }
+      }
+
+      res.json(creativesWithInsights);
     } catch (error) {
       console.error("Error fetching key elements insights:", error);
       res.status(500).json({ message: "Failed to fetch key elements insights" });
     }
   });
 
+  // Filter options for Content Structure
+  app.get('/api/filter-options/content-structure/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get unique content structures from creatives with AI insights
+      const creatives = await storage.getCreativesByAdAccount(adAccountId);
+      const contentStructures = new Set<string>();
+      const campaigns = new Set<{ id: string; name: string }>();
+      const adSets = new Set<{ id: string; name: string }>();
+      const mediaTypes = new Set<string>();
+
+      for (const creative of creatives) {
+        // Get content structure from AI insights
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find(i => i.type === 'creative_analysis');
+        
+        if (creativeAnalysis?.metadata?.analysis?.content_structure?.tag) {
+          contentStructures.add(creativeAnalysis.metadata.analysis.content_structure.tag);
+        }
+
+        // Get media type
+        if (creative.object_story_spec || creative.image_url) {
+          if (creative.video_id) {
+            mediaTypes.add('video');
+          } else if (creative.product_set_id) {
+            mediaTypes.add('carousel');
+          } else {
+            mediaTypes.add('image');
+          }
+        }
+
+        // Get associated campaigns and ad sets
+        const ads = await storage.getAdsByCreative(creative.id);
+        for (const adId of ads) {
+          const ad = await storage.getAd(adId);
+          if (ad) {
+            const adSet = await storage.getAdSet(ad.adSetId);
+            const adSetData = adSet || undefined;
+            const campaign = adSetData ? await storage.getCampaign(adSetData.campaignId) : undefined;
+            
+            if (campaign) {
+              campaigns.add({ id: campaign.id, name: campaign.name });
+            }
+            if (adSet) {
+              adSets.add({ id: adSet.id, name: adSet.name });
+            }
+          }
+        }
+      }
+
+      const filterOptions = {
+        contentStructures: Array.from(contentStructures).map(struct => ({ value: struct, label: struct })),
+        campaigns: Array.from(campaigns).map(c => ({ value: c.id, label: c.name })),
+        adSets: Array.from(adSets).map(a => ({ value: a.id, label: a.name })),
+        mediaTypes: Array.from(mediaTypes).map(type => ({ 
+          value: type, 
+          label: type.charAt(0).toUpperCase() + type.slice(1) 
+        })),
+        breakdowns: [
+          { value: "none", label: "None" },
+          { value: "age", label: "Age" },
+          { value: "gender", label: "Gender" },
+          { value: "platform", label: "Platform" },
+          { value: "device", label: "Device" },
+        ]
+      };
+
+      res.json(filterOptions);
+    } catch (error) {
+      console.error("Error fetching filter options:", error);
+      res.status(500).json({ message: "Failed to fetch filter options" });
+    }
+  });
+
   app.get('/api/insights/image/content-structure', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { adAccountId } = req.query;
+      const { adAccountId, contentStructure, campaign, adSet, mediaType, dateFrom, dateTo } = req.query;
 
       if (!adAccountId) {
         return res.status(400).json({ message: "Ad account ID is required" });
@@ -898,17 +1414,234 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied to this ad account" });
       }
 
-      res.json([]);
+      // Get creatives with AI insights for this ad account
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      const creativesWithInsights = [];
+      
+      for (const creative of creatives) {
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find((i: AiInsight) => i.type === 'creative_analysis');
+
+        if (creativeAnalysis) {
+          // Extract content structure from the analysis
+          let structure = 'Unknown Structure';
+          let structureDescription = '';
+          
+          if (creativeAnalysis.metadata?.analysis?.content_structure) {
+            const contentStructureData = creativeAnalysis.metadata.analysis.content_structure;
+            structure = contentStructureData.tag || 'Unknown Structure';
+            structureDescription = contentStructureData.explanation || '';
+          }
+
+          // Get performance metrics
+          const adIds = await storage.getAdsByCreative(creative.id);
+          let totalMetrics = {
+            impressions: 0,
+            clicks: 0,
+            spend: 0,
+            conversions: 0,
+            cpc: 0,
+            ctr: 0
+          };
+
+          for (const adId of adIds) {
+            const adInsights = await storage.getInsightsByAd(adId);
+            if (adInsights.length > 0) {
+              const latest = adInsights[0];
+              totalMetrics.impressions += latest.impressions || 0;
+              totalMetrics.clicks += latest.clicks || 0;
+              totalMetrics.spend += parseFloat(latest.spend || '0');
+              totalMetrics.conversions += latest.conversions || 0;
+            }
+          }
+
+          // Calculate derived metrics
+          totalMetrics.ctr = totalMetrics.impressions > 0 
+            ? (totalMetrics.clicks / totalMetrics.impressions) * 100 
+            : 0;
+          totalMetrics.cpc = totalMetrics.clicks > 0 
+            ? totalMetrics.spend / totalMetrics.clicks 
+            : 0;
+
+          // Apply filters
+          let shouldInclude = true;
+
+          // Filter by content structure
+          if (contentStructure && contentStructure !== 'all' && contentStructure !== structure) {
+            shouldInclude = false;
+          }
+
+          // Filter by media type
+          if (mediaType && mediaType !== 'all') {
+            const isVideo = !!creative.videoUrl || !!creative.video_id;
+            const isCarousel = !!creative.product_set_id;
+            const creativeMediaType = isVideo ? 'video' : isCarousel ? 'carousel' : 'image';
+            if (creativeMediaType !== mediaType) {
+              shouldInclude = false;
+            }
+          }
+
+          // Filter by campaign or ad set
+          if ((campaign && campaign !== 'all') || (adSet && adSet !== 'all')) {
+            const adIds = await storage.getAdsByCreative(creative.id);
+            let foundMatch = false;
+            
+            for (const adId of adIds) {
+              const ad = await storage.getAd(adId);
+              if (ad) {
+                if (adSet && adSet !== 'all' && ad.adSetId !== adSet) {
+                  continue;
+                }
+                
+                if (campaign && campaign !== 'all') {
+                  const adSetData = await storage.getAdSet(ad.adSetId);
+                  if (!adSetData || adSetData.campaignId !== campaign) {
+                    continue;
+                  }
+                }
+                
+                foundMatch = true;
+                break;
+              }
+            }
+            
+            if (!foundMatch) {
+              shouldInclude = false;
+            }
+          }
+
+          // Apply date filter
+          if (dateFrom || dateTo) {
+            const createdAt = creative.createdTime ? new Date(creative.createdTime) : null;
+            if (createdAt) {
+              if (dateFrom && createdAt < new Date(dateFrom as string)) {
+                shouldInclude = false;
+              }
+              if (dateTo) {
+                const endDate = new Date(dateTo as string);
+                endDate.setDate(endDate.getDate() + 1);
+                if (createdAt >= endDate) {
+                  shouldInclude = false;
+                }
+              }
+            }
+          }
+
+          if (shouldInclude) {
+            creativesWithInsights.push({
+              id: creative.id,
+              name: structure,
+              creativeName: creative.name || creative.title || `Creative ${creative.id}`,
+              imageUrl: creative.imageUrl || creative.thumbnailUrl,
+              videoUrl: creative.videoUrl,
+              description: structureDescription,
+              structure: structure,
+              impressions: totalMetrics.impressions,
+              clicks: totalMetrics.clicks,
+              spend: totalMetrics.spend,
+              conversions: totalMetrics.conversions,
+              cpc: totalMetrics.cpc,
+              ctr: totalMetrics.ctr,
+              createdTime: creative.createdTime
+            });
+          }
+        }
+      }
+
+      res.json(creativesWithInsights);
     } catch (error) {
       console.error("Error fetching content structure insights:", error);
       res.status(500).json({ message: "Failed to fetch content structure insights" });
     }
   });
 
+  // Filter options for Target Audience
+  app.get('/api/filter-options/target-audience/:adAccountId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { adAccountId } = req.params;
+      const userId = req.user.claims.sub;
+
+      // Validate user has access to this ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Get unique target audiences from creatives with AI insights
+      const creatives = await storage.getCreativesByAdAccount(adAccountId);
+      const targetAudiences = new Set<string>();
+      const campaigns = new Set<{ id: string; name: string }>();
+      const adSets = new Set<{ id: string; name: string }>();
+      const mediaTypes = new Set<string>();
+
+      for (const creative of creatives) {
+        // Get target audience from AI insights
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find(i => i.type === 'creative_analysis');
+        
+        if (creativeAnalysis?.metadata?.analysis?.primary_target_audience_appeal?.tag) {
+          targetAudiences.add(creativeAnalysis.metadata.analysis.primary_target_audience_appeal.tag);
+        }
+
+        // Get media type
+        if (creative.object_story_spec || creative.image_url) {
+          if (creative.video_id) {
+            mediaTypes.add('video');
+          } else if (creative.product_set_id) {
+            mediaTypes.add('carousel');
+          } else {
+            mediaTypes.add('image');
+          }
+        }
+
+        // Get associated campaigns and ad sets
+        const ads = await storage.getAdsByCreative(creative.id);
+        for (const adId of ads) {
+          const ad = await storage.getAd(adId);
+          if (ad) {
+            const adSet = await storage.getAdSet(ad.adSetId);
+            const adSetData = adSet || undefined;
+            const campaign = adSetData ? await storage.getCampaign(adSetData.campaignId) : undefined;
+            
+            if (campaign) {
+              campaigns.add({ id: campaign.id, name: campaign.name });
+            }
+            if (adSet) {
+              adSets.add({ id: adSet.id, name: adSet.name });
+            }
+          }
+        }
+      }
+
+      const filterOptions = {
+        targetAudiences: Array.from(targetAudiences).map(audience => ({ value: audience, label: audience })),
+        campaigns: Array.from(campaigns).map(c => ({ value: c.id, label: c.name })),
+        adSets: Array.from(adSets).map(a => ({ value: a.id, label: a.name })),
+        mediaTypes: Array.from(mediaTypes).map(type => ({ 
+          value: type, 
+          label: type.charAt(0).toUpperCase() + type.slice(1) 
+        })),
+        breakdowns: [
+          { value: "none", label: "None" },
+          { value: "age", label: "Age" },
+          { value: "gender", label: "Gender" },
+          { value: "platform", label: "Platform" },
+          { value: "device", label: "Device" },
+        ]
+      };
+
+      res.json(filterOptions);
+    } catch (error) {
+      console.error("Error fetching filter options:", error);
+      res.status(500).json({ message: "Failed to fetch filter options" });
+    }
+  });
+
   app.get('/api/insights/image/target-audience', isAuthenticated, async (req: any, res) => {
     try {
       const userId = req.user.claims.sub;
-      const { adAccountId } = req.query;
+      const { adAccountId, targetAudience, campaign, adSet, mediaType, dateFrom, dateTo } = req.query;
 
       if (!adAccountId) {
         return res.status(400).json({ message: "Ad account ID is required" });
@@ -921,7 +1654,141 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(403).json({ message: "Access denied to this ad account" });
       }
 
-      res.json([]);
+      // Get creatives with AI insights for this ad account
+      const creatives = await storage.getCreativesByAdAccount(adAccountId as string);
+      const creativesWithInsights = [];
+      
+      for (const creative of creatives) {
+        const insights = await storage.getAiInsightsByCreative(creative.id);
+        const creativeAnalysis = insights.find((i: AiInsight) => i.type === 'creative_analysis');
+
+        if (creativeAnalysis) {
+          // Extract target audience from the analysis
+          let audience = 'Unknown Audience';
+          let audienceDescription = '';
+          
+          if (creativeAnalysis.metadata?.analysis?.primary_target_audience_appeal) {
+            const targetAudienceData = creativeAnalysis.metadata.analysis.primary_target_audience_appeal;
+            audience = targetAudienceData.tag || 'Unknown Audience';
+            audienceDescription = targetAudienceData.explanation || '';
+          }
+
+          // Get performance metrics
+          const adIds = await storage.getAdsByCreative(creative.id);
+          let totalMetrics = {
+            impressions: 0,
+            clicks: 0,
+            spend: 0,
+            conversions: 0,
+            cpc: 0,
+            ctr: 0
+          };
+
+          for (const adId of adIds) {
+            const adInsights = await storage.getInsightsByAd(adId);
+            if (adInsights.length > 0) {
+              const latest = adInsights[0];
+              totalMetrics.impressions += latest.impressions || 0;
+              totalMetrics.clicks += latest.clicks || 0;
+              totalMetrics.spend += parseFloat(latest.spend || '0');
+              totalMetrics.conversions += latest.conversions || 0;
+            }
+          }
+
+          // Calculate derived metrics
+          totalMetrics.ctr = totalMetrics.impressions > 0 
+            ? (totalMetrics.clicks / totalMetrics.impressions) * 100 
+            : 0;
+          totalMetrics.cpc = totalMetrics.clicks > 0 
+            ? totalMetrics.spend / totalMetrics.clicks 
+            : 0;
+
+          // Apply filters
+          let shouldInclude = true;
+
+          // Filter by target audience
+          if (targetAudience && targetAudience !== 'all' && targetAudience !== audience) {
+            shouldInclude = false;
+          }
+
+          // Filter by media type
+          if (mediaType && mediaType !== 'all') {
+            const isVideo = !!creative.videoUrl || !!creative.video_id;
+            const isCarousel = !!creative.product_set_id;
+            const creativeMediaType = isVideo ? 'video' : isCarousel ? 'carousel' : 'image';
+            if (creativeMediaType !== mediaType) {
+              shouldInclude = false;
+            }
+          }
+
+          // Filter by campaign or ad set
+          if ((campaign && campaign !== 'all') || (adSet && adSet !== 'all')) {
+            const adIds = await storage.getAdsByCreative(creative.id);
+            let foundMatch = false;
+            
+            for (const adId of adIds) {
+              const ad = await storage.getAd(adId);
+              if (ad) {
+                if (adSet && adSet !== 'all' && ad.adSetId !== adSet) {
+                  continue;
+                }
+                
+                if (campaign && campaign !== 'all') {
+                  const adSetData = await storage.getAdSet(ad.adSetId);
+                  if (!adSetData || adSetData.campaignId !== campaign) {
+                    continue;
+                  }
+                }
+                
+                foundMatch = true;
+                break;
+              }
+            }
+            
+            if (!foundMatch) {
+              shouldInclude = false;
+            }
+          }
+
+          // Apply date filter
+          if (dateFrom || dateTo) {
+            const createdAt = creative.createdTime ? new Date(creative.createdTime) : null;
+            if (createdAt) {
+              if (dateFrom && createdAt < new Date(dateFrom as string)) {
+                shouldInclude = false;
+              }
+              if (dateTo) {
+                const endDate = new Date(dateTo as string);
+                endDate.setDate(endDate.getDate() + 1);
+                if (createdAt >= endDate) {
+                  shouldInclude = false;
+                }
+              }
+            }
+          }
+
+          if (shouldInclude) {
+            creativesWithInsights.push({
+              id: creative.id,
+              name: audience,
+              creativeName: creative.name || creative.title || `Creative ${creative.id}`,
+              imageUrl: creative.imageUrl || creative.thumbnailUrl,
+              videoUrl: creative.videoUrl,
+              description: audienceDescription,
+              audience: audience,
+              impressions: totalMetrics.impressions,
+              clicks: totalMetrics.clicks,
+              spend: totalMetrics.spend,
+              conversions: totalMetrics.conversions,
+              cpc: totalMetrics.cpc,
+              ctr: totalMetrics.ctr,
+              createdTime: creative.createdTime
+            });
+          }
+        }
+      }
+
+      res.json(creativesWithInsights);
     } catch (error) {
       console.error("Error fetching target audience insights:", error);
       res.status(500).json({ message: "Failed to fetch target audience insights" });

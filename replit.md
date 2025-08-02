@@ -17,6 +17,10 @@ Aura AI is a full-stack web application providing AI-powered analytics and insig
   * Content Structure Analysis
   * Primary Target Audience Appeal Analysis
 - All new pages include dynamic filtering, metric selection, and lightbox image preview
+- Implemented comprehensive API integrations for all Image AI Insights endpoints:
+  * Filter options endpoints for each insight type (visual-theme, core-message, key-elements, content-structure, target-audience)
+  * Data retrieval endpoints with full filtering support (by theme/message/elements/structure/audience, campaign, ad set, media type, date range)
+  * Performance metrics aggregation from associated ads (impressions, clicks, spend, conversions, CTR, CPC)
 
 ## User Preferences
 - Preferred communication style: Simple, everyday language.
