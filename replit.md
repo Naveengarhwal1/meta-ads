@@ -3,6 +3,13 @@
 ## Overview
 Aura AI is a full-stack web application providing AI-powered analytics and insights for Meta (Facebook) advertising campaigns. Its purpose is to help marketers analyze ad performance, receive creative recommendations, and optimize strategies through intelligent data analysis. The project aims to offer comprehensive ads intelligence, including audience insights, creative-audience matching, demographic optimization, lead generation analysis, placement performance, and detailed conversion attribution.
 
+## Recent Changes (August 2, 2025)
+- Implemented comprehensive UI refactoring for Meta-Ads Reporting tables
+- Added friendly labels, metrics formatting, visual theme tags as pills
+- Implemented advanced filtering: date-range, theme multi-select, CTR threshold slider
+- Added thumbnail lightbox preview and bulk actions
+- Enhanced accessibility with WCAG compliance and semantic markup
+
 ## User Preferences
 - Preferred communication style: Simple, everyday language.
 - UI Theme: Keep the existing light theme (no dark theme implementation needed)

@@ -14,7 +14,7 @@ import AdAccounts from "@/pages/ad-accounts";
 import AccountSetup from "@/pages/account-setup";
 import Creatives from "@/pages/creatives";
 import TestCreativeAnalysis from "@/pages/test-creative-analysis";
-import ImageVisualTheme from "@/pages/insights/image/visual-theme";
+import ImageVisualTheme from "@/pages/insights/image/visual-theme-refactored";
 import CoreMessage from "@/pages/insights/image/core-message";
 import KeyVisualElements from "@/pages/insights/image/key-elements";
 import ContentStructure from "@/pages/insights/image/content-structure";
