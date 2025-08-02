@@ -96,6 +96,8 @@ export class MetaGraphAPI {
     });
 
     console.log(`Meta API Request: ${method} ${endpoint}`);
+    console.log(`Access token: ${accessToken ? accessToken.substring(0, 10) + '...' : 'missing'}`);
+    console.log(`Request params:`, requestParams);
 
     try {
       const response = await this.client.request({
@@ -104,9 +106,16 @@ export class MetaGraphAPI {
         [method === 'GET' ? 'params' : 'data']: requestParams,
       });
 
+      console.log(`Meta API Response status: ${response.status}`);
+      console.log(`Meta API Response data count: ${response.data?.data?.length || 0}`);
+      
       return response.data;
-    } catch (error) {
+    } catch (error: any) {
       console.error(`Meta API request failed for ${endpoint}:`, error);
+      if (error.response) {
+        console.error(`Response status: ${error.response.status}`);
+        console.error(`Response data:`, error.response.data);
+      }
       throw error;
     }
   }

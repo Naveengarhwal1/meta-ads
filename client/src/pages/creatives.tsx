@@ -96,15 +96,14 @@ export default function CreativesPage() {
 
     setIsSyncing(true);
     try {
-      const response = await fetch('/api/sync', {
+      const response = await fetch(`/api/meta/ad-accounts/${selectedAdAccount.id}/sync`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         credentials: 'include',
         body: JSON.stringify({
-          adAccountId: selectedAdAccount.id,
-          syncType: 'full'
+          syncType: 'full_sync'
         }),
       });
 
