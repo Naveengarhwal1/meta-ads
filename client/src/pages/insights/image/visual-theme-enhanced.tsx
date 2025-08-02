@@ -1,0 +1,265 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { DataTable } from "@/components/ui/data-table";
+import { DataTableFilter, MetricChips } from "@/components/ui/data-table-filter";
+import { ColumnDef } from "@tanstack/react-table";
+import { Button } from "@/components/ui/button";
+import { ArrowUpDown, Eye } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { useAdAccount } from "@/contexts/AdAccountContext";
+import { Lightbox } from "@/components/ui/lightbox";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+
+interface CreativeData {
+  id: string;
+  name: string;
+  creativeName: string;
+  imageUrl?: string;
+  videoUrl?: string;
+  description: string;
+  theme: string;
+  clicks: number;
+  impressions: number;
+  ctr: number;
+  cpc: number;
+  cpm?: number;
+  spend: number;
+  conversions: number;
+  conversionRate?: number;
+  date?: string;
+}
+
+// Format numbers with commas
+function formatNumber(num: number): string {
+  return num.toLocaleString('en-US');
+}
+
+// Format currency
+function formatCurrency(amount: number): string {
+  return new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(amount);
+}
+
+// Format percentage
+function formatPercentage(value: number): string {
+  return `${value.toFixed(2)}%`;
+}
+
+export default function ImageVisualThemeEnhanced() {
+  const { selectedAdAccount } = useAdAccount();
+  const [selectedMetrics, setSelectedMetrics] = useState([
+    { id: "clicks", label: "Clicks" },
+    { id: "impressions", label: "Impressions" },
+    { id: "ctr", label: "CTR" },
+    { id: "cpc", label: "CPC" },
+    { id: "spend", label: "Spend" },
+    { id: "conversions", label: "Conversions" },
+  ]);
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxImage, setLightboxImage] = useState({ src: "", alt: "" });
+
+  const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
+    queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
+    queryFn: async () => {
+      const response = await fetch(`/api/insights/image/visual-theme?adAccountId=${selectedAdAccount?.id}`);
+      if (!response.ok) throw new Error('Failed to fetch visual theme insights');
+      const data = await response.json();
+      
+      // Add calculated fields
+      return data.map((item: CreativeData) => ({
+        ...item,
+        cpm: item.spend / (item.impressions / 1000) || 0,
+        conversionRate: (item.conversions / item.clicks) * 100 || 0,
+        date: new Date().toISOString().split('T')[0],
+      }));
+    }
+  });
+
+  const columns: ColumnDef<CreativeData>[] = [
+    {
+      accessorKey: "creativeName",
+      header: "Creative Name",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-3">
+          {row.original.imageUrl && (
+            <div className="relative group">
+              <img 
+                src={row.original.imageUrl} 
+                alt={`Thumbnail for ${row.original.creativeName}`}
+                className="w-10 h-10 object-cover rounded border cursor-pointer transition-opacity group-hover:opacity-80"
+                onClick={() => {
+                  setLightboxImage({ 
+                    src: row.original.imageUrl || "", 
+                    alt: `Full size creative for ${row.original.creativeName}` 
+                  });
+                  setLightboxOpen(true);
+                }}
+              />
+              <div className="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity rounded flex items-center justify-center">
+                <Eye className="w-4 h-4 text-white" />
+              </div>
+            </div>
+          )}
+          <div>
+            <div className="font-medium text-sm">{row.original.creativeName}</div>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div className="text-xs text-muted-foreground cursor-help">ID: {row.original.id.slice(0, 8)}...</div>
+                </TooltipTrigger>
+                <TooltipContent>
+                  <p>Full ID: {row.original.id}</p>
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          </div>
+        </div>
+      ),
+    },
+    {
+      accessorKey: "date",
+      header: "Date",
+      cell: ({ row }) => {
+        const date = row.getValue("date");
+        if (!date) return "-";
+        return new Date(date as string).toLocaleDateString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric'
+        });
+      },
+    },
+    {
+      accessorKey: "name",
+      header: "Visual Theme & Mood",
+      cell: ({ row }) => (
+        <div>
+          <div className="font-medium">{row.original.name}</div>
+          <div className="text-sm text-muted-foreground max-w-md">
+            {row.original.description}
+          </div>
+        </div>
+      ),
+    },
+    ...selectedMetrics.map(metric => ({
+      accessorKey: metric.id,
+      header: ({ column }: any) => {
+        return (
+          <Button
+            variant="ghost"
+            onClick={() => column.toggleSorting(column.getIsSorted() === "asc")}
+            className="h-auto p-0 font-semibold"
+          >
+            {metric.label}
+            <ArrowUpDown className="ml-2 h-4 w-4" />
+          </Button>
+        );
+      },
+      cell: ({ row }: any) => {
+        const value = row.getValue(metric.id);
+        if (metric.id === "ctr") {
+          return formatPercentage(value);
+        } else if (metric.id === "cpc" || metric.id === "spend") {
+          return formatCurrency(value);
+        } else if (metric.id === "impressions" || metric.id === "clicks" || metric.id === "conversions") {
+          return formatNumber(value);
+        }
+        return value;
+      },
+    })),
+  ];
+
+  const handleRemoveMetric = (metricId: string) => {
+    setSelectedMetrics(prev => prev.filter(m => m.id !== metricId));
+  };
+
+  const filterConfig = {
+    groupBy: [
+      { value: "visual_theme", label: "Visual Theme" },
+      { value: "campaign", label: "Campaign" },
+      { value: "ad_set", label: "Ad Set" },
+    ],
+    breakdownBy: [
+      { value: "none", label: "None" },
+      { value: "age", label: "Age" },
+      { value: "gender", label: "Gender" },
+      { value: "platform", label: "Platform" },
+    ],
+    mediaType: [
+      { value: "all", label: "All" },
+      { value: "image", label: "Image" },
+      { value: "video", label: "Video" },
+      { value: "carousel", label: "Carousel" },
+    ],
+  };
+
+  return (
+    <div className="h-full bg-background">
+      {/* Page Header */}
+      <div className="border-b px-6 py-4">
+        <h1 className="text-2xl font-bold">Visual Theme & Mood</h1>
+        <p className="text-muted-foreground">
+          Analyze creative performance by visual themes and mood
+        </p>
+      </div>
+
+      {/* Filters */}
+      <DataTableFilter
+        config={filterConfig}
+        onGroupByChange={(value) => console.log("Group by:", value)}
+        onBreakdownChange={(value) => console.log("Breakdown:", value)}
+        onMediaTypeChange={(value) => console.log("Media type:", value)}
+      />
+
+      {/* Metric Chips */}
+      <MetricChips
+        metrics={selectedMetrics}
+        onRemove={handleRemoveMetric}
+        onAdd={() => console.log("Add metric")}
+      />
+
+      {/* Data Table */}
+      <div className="p-6">
+        {!selectedAdAccount ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Please select an ad account from the dropdown above to view insights
+          </div>
+        ) : isLoading ? (
+          <div className="text-center py-8 text-muted-foreground">
+            Loading visual theme insights...
+          </div>
+        ) : tableData.length === 0 ? (
+          <div className="text-center py-8 space-y-4">
+            <p className="text-muted-foreground">
+              No visual theme insights available. Please sync your ad account data first.
+            </p>
+          </div>
+        ) : (
+          <DataTable
+            columns={columns}
+            data={tableData}
+            groupBy={["theme"]}
+          />
+        )}
+      </div>
+
+      {/* Lightbox */}
+      <Lightbox
+        src={lightboxImage.src}
+        alt={lightboxImage.alt}
+        open={lightboxOpen}
+        onOpenChange={setLightboxOpen}
+      />
+    </div>
+  );
+}
