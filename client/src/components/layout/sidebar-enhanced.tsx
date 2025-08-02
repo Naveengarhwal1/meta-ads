@@ -14,7 +14,8 @@ import {
   Users,
   Home,
   Sparkles,
-  Menu
+  Menu,
+  Brain
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,11 @@ const navigation: NavItem[] = [
     label: "Dashboard",
     icon: Home,
     href: "/"
+  },
+  {
+    label: "AI Copilot",
+    icon: Brain,
+    href: "/copilot"
   },
   {
     label: "Creatives",

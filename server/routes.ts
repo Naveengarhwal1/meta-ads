@@ -1907,6 +1907,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Copilot endpoints
+  app.post('/api/copilot/ask', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { query, adAccountId } = req.body;
+
+      if (!query || !adAccountId) {
+        return res.status(400).json({ 
+          message: "Missing required fields: query, adAccountId" 
+        });
+      }
+
+      // Validate user has access to the ad account
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Import copilot service
+      const { CopilotService } = await import('./services/copilot/copilotService');
+      const copilot = new CopilotService();
+
+      // Process the query
+      const result = await copilot.processQuery(query, {
+        adAccountId,
+        userId
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error processing copilot query:", error);
+      res.status(500).json({ message: "Failed to process your query" });
+    }
+  });
+
+  app.post('/api/copilot/clarify', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { originalQuery, clarifications, adAccountId } = req.body;
+
+      if (!originalQuery || !clarifications || !adAccountId) {
+        return res.status(400).json({ 
+          message: "Missing required fields: originalQuery, clarifications, adAccountId" 
+        });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Import copilot service
+      const { CopilotService } = await import('./services/copilot/copilotService');
+      const copilot = new CopilotService();
+
+      // Process the clarified query
+      const result = await copilot.processClarifiedQuery(originalQuery, clarifications, {
+        adAccountId,
+        userId
+      });
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error processing clarified query:", error);
+      res.status(500).json({ message: "Failed to process clarified query" });
+    }
+  });
+
+  app.get('/api/copilot/suggestions', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { adAccountId } = req.query;
+
+      if (!adAccountId) {
+        return res.status(400).json({ message: "Ad account ID is required" });
+      }
+
+      // Validate user has access
+      const userAccounts = await storage.getMetaAdAccountsByUser(userId);
+      const hasAccess = userAccounts.some(acc => acc.id === adAccountId);
+      
+      if (!hasAccess) {
+        return res.status(403).json({ message: "Access denied to this ad account" });
+      }
+
+      // Import copilot service
+      const { CopilotService } = await import('./services/copilot/copilotService');
+      const copilot = new CopilotService();
+
+      // Generate suggestions
+      const suggestions = await copilot.generateSuggestions(adAccountId as string);
+
+      res.json({ suggestions });
+    } catch (error) {
+      console.error("Error generating suggestions:", error);
+      res.status(500).json({ message: "Failed to generate suggestions" });
+    }
+  });
+
+  app.post('/api/copilot/feedback', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.claims.sub;
+      const { queryId, feedback, rating } = req.body;
+
+      if (!queryId || !feedback) {
+        return res.status(400).json({ 
+          message: "Missing required fields: queryId, feedback" 
+        });
+      }
+
+      // Store feedback for future improvements
+      // For now, just log it
+      console.log('Copilot feedback:', {
+        userId,
+        queryId,
+        feedback,
+        rating,
+        timestamp: new Date()
+      });
+
+      res.json({ message: "Feedback received. Thank you!" });
+    } catch (error) {
+      console.error("Error processing feedback:", error);
+      res.status(500).json({ message: "Failed to process feedback" });
+    }
+  });
+
   // Export routes
   app.post('/api/export/metrics', isAuthenticated, async (req: any, res) => {
     try {

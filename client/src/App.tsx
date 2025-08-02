@@ -24,6 +24,7 @@ import Fatigue from "@/pages/fatigue";
 import Fixer from "@/pages/fixer";
 import StaticCreatives from "@/pages/creatives/static";
 import VideoCreatives from "@/pages/creatives/video";
+import { Copilot } from "@/pages/Copilot";
 
 import NotFound from "@/pages/not-found";
 import PrivacyPolicy from "@/pages/privacy-policy";
@@ -59,6 +60,7 @@ function Router() {
             <Route path="/insights/video" component={VideoInsights} />
             <Route path="/creatives/static" component={StaticCreatives} />
             <Route path="/creatives/video" component={VideoCreatives} />
+            <Route path="/copilot" component={Copilot} />
             <Route path="/privacy-policy" component={PrivacyPolicy} />
             <Route path="/terms-of-service" component={TermsOfService} />
           </>
