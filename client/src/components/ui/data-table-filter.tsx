@@ -67,11 +67,7 @@ export function DataTableFilter({
     to: undefined,
   });
 
-  const handleDateSelect = (date: Date | undefined, type: "from" | "to") => {
-    const newRange = { ...dateRange, [type]: date };
-    setDateRange(newRange);
-    onDateRangeChange?.(newRange.from, newRange.to);
-  };
+
 
   return (
     <div className="flex flex-wrap items-center gap-2 p-4 border-b">
@@ -217,9 +213,22 @@ export function DataTableFilter({
           </PopoverTrigger>
           <PopoverContent className="w-auto p-0" align="start">
             <Calendar
-              mode="single"
-              selected={dateRange.from}
-              onSelect={(date) => handleDateSelect(date, "from")}
+              mode="range"
+              selected={dateRange}
+              onSelect={(range) => {
+                if (range) {
+                  setDateRange({ from: range.from, to: range.to || range.from });
+                  if (onDateRangeChange) {
+                    onDateRangeChange(range.from, range.to || range.from);
+                  }
+                } else {
+                  setDateRange({ from: undefined, to: undefined });
+                  if (onDateRangeChange) {
+                    onDateRangeChange(undefined, undefined);
+                  }
+                }
+              }}
+              numberOfMonths={2}
               initialFocus
             />
           </PopoverContent>

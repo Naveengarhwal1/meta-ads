@@ -110,6 +110,7 @@ export interface IStorage {
   getAdsByAdAccount(adAccountId: string): Promise<Ad[]>;
   getAdsByCreative(creativeId: string): Promise<string[]>;
   getAd(id: string): Promise<Ad | undefined>;
+  getAdById(id: string): Promise<Ad | undefined>;
   updateAdSyncTime(id: string): Promise<void>;
 
   // Creative operations
@@ -546,6 +547,14 @@ export class DatabaseStorage implements IStorage {
       .from(ads)
       .where(eq(ads.creativeId, creativeId));
     return results.map(ad => ad.id);
+  }
+
+  async getAdById(id: string): Promise<Ad | undefined> {
+    const [ad] = await db
+      .select()
+      .from(ads)
+      .where(eq(ads.id, id));
+    return ad;
   }
 
   async getAd(id: string): Promise<Ad | undefined> {

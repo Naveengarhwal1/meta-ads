@@ -620,10 +620,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         // Get associated campaigns and ad sets
         const ads = await storage.getAdsByCreative(creative.id);
         for (const adId of ads) {
-          const ad = await storage.getAdById(adId);
+          const ad = await storage.getAd(adId);
           if (ad) {
-            const adSet = await storage.getAdSetById(ad.adSetId);
-            const campaign = await storage.getCampaignById(ad.campaignId);
+            const adSet = await storage.getAdSet(ad.adSetId);
+            const adSetData = adSet || undefined;
+            const campaign = adSetData ? await storage.getCampaign(adSetData.campaignId) : undefined;
             
             if (campaign) {
               campaigns.add({ id: campaign.id, name: campaign.name });
@@ -756,43 +757,52 @@ export async function registerRoutes(app: Express): Promise<Server> {
           }
 
           // Filter by campaign or ad set
-          let campaignId: string | null = null;
-          let adSetId: string | null = null;
-          
           if ((campaign && campaign !== 'all') || (adSet && adSet !== 'all')) {
             // Get the ad info to check campaign/adset
             const adIds = await storage.getAdsByCreative(creative.id);
+            let foundMatch = false;
+            
             for (const adId of adIds) {
-              const ad = await storage.getAdById(adId);
+              const ad = await storage.getAd(adId);
               if (ad) {
-                if (campaign && campaign !== 'all' && ad.campaignId !== campaign) {
-                  continue;
-                }
+                // Check ad set filter
                 if (adSet && adSet !== 'all' && ad.adSetId !== adSet) {
                   continue;
                 }
-                campaignId = ad.campaignId;
-                adSetId = ad.adSetId;
+                
+                // Check campaign filter (need to get campaign from ad set)
+                if (campaign && campaign !== 'all') {
+                  const adSetData = await storage.getAdSet(ad.adSetId);
+                  if (!adSetData || adSetData.campaignId !== campaign) {
+                    continue;
+                  }
+                }
+                
+                foundMatch = true;
                 break;
               }
             }
             
-            if (!campaignId && campaign && campaign !== 'all') {
-              shouldInclude = false;
-            }
-            if (!adSetId && adSet && adSet !== 'all') {
+            if (!foundMatch) {
               shouldInclude = false;
             }
           }
 
           // Apply date filter
           if (dateFrom || dateTo) {
-            const createdAt = new Date(creative.createdTime);
-            if (dateFrom && createdAt < new Date(dateFrom as string)) {
-              shouldInclude = false;
-            }
-            if (dateTo && createdAt > new Date(dateTo as string)) {
-              shouldInclude = false;
+            const createdAt = creative.createdTime ? new Date(creative.createdTime) : null;
+            if (createdAt) {
+              if (dateFrom && createdAt < new Date(dateFrom as string)) {
+                shouldInclude = false;
+              }
+              if (dateTo) {
+                // Add one day to include the end date
+                const endDate = new Date(dateTo as string);
+                endDate.setDate(endDate.getDate() + 1);
+                if (createdAt >= endDate) {
+                  shouldInclude = false;
+                }
+              }
             }
           }
 
