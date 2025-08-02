@@ -1,7 +1,7 @@
-# Meta Ads Copilot
+# Aura AI
 
 ## Overview
-Meta Ads Copilot is a full-stack web application providing AI-powered analytics and insights for Meta (Facebook) advertising campaigns. Its purpose is to help marketers analyze ad performance, receive creative recommendations, and optimize strategies through intelligent data analysis. The project aims to offer comprehensive ads intelligence, including audience insights, creative-audience matching, demographic optimization, lead generation analysis, placement performance, and detailed conversion attribution.
+Aura AI is a full-stack web application providing AI-powered analytics and insights for Meta (Facebook) advertising campaigns. Its purpose is to help marketers analyze ad performance, receive creative recommendations, and optimize strategies through intelligent data analysis. The project aims to offer comprehensive ads intelligence, including audience insights, creative-audience matching, demographic optimization, lead generation analysis, placement performance, and detailed conversion attribution.
 
 ## User Preferences
 - Preferred communication style: Simple, everyday language.

@@ -17,7 +17,7 @@ export default function Landing() {
             <div className="w-8 h-8 bg-gradient-to-br from-primary to-secondary rounded-lg flex items-center justify-center">
               <Zap className="h-5 w-5 text-white" />
             </div>
-            <span className="text-xl font-bold text-gray-900">Meta Ads Copilot</span>
+            <span className="text-xl font-bold text-gray-900">Aura AI</span>
           </div>
           <Button onClick={handleLogin} className="gradient-bg hover:opacity-90">
             Sign In

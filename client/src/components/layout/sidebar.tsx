@@ -159,7 +159,7 @@ export function Sidebar() {
     <div className="flex h-full w-64 flex-col bg-card border-r">
       {/* Logo */}
       <div className="flex h-16 items-center px-6 border-b">
-        <h1 className="text-xl font-bold">Suyt</h1>
+        <h1 className="text-xl font-bold">Aura AI</h1>
       </div>
 
       {/* Navigation */}
