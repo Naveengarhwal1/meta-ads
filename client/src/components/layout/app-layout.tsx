@@ -1,10 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAuth } from '@/hooks/useAuth';
 import { useAdAccount } from '@/contexts/AdAccountContext';
-import { Sidebar } from './sidebar';
+import { SidebarEnhanced } from './sidebar-enhanced';
 import { Badge } from '@/components/ui/badge';
-import { Activity, ChevronsUpDown, Building2 } from 'lucide-react';
+import { Activity, Building2 } from 'lucide-react';
 import {
   Select,
   SelectContent,
@@ -21,6 +21,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   const [location] = useLocation();
   const { isAuthenticated } = useAuth();
   const { selectedAdAccount, setSelectedAdAccount, adAccounts, isLoading } = useAdAccount();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
 
   if (!isAuthenticated) {
     return <>{children}</>;
@@ -35,7 +36,7 @@ export function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="flex h-screen bg-background">
       {/* Sidebar */}
-      {showSidebar && <Sidebar />}
+      {showSidebar && <SidebarEnhanced isCollapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />}
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-h-0">
