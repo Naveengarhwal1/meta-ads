@@ -61,9 +61,16 @@ function formatPercentage(value: number): string {
   return `${value.toFixed(2)}%`;
 }
 
+interface Metric {
+  id: string;
+  label: string;
+  type?: string;
+  category?: string;
+}
+
 export default function ImageVisualThemeEnhanced() {
   const { selectedAdAccount } = useAdAccount();
-  const [selectedMetrics, setSelectedMetrics] = useState([
+  const [selectedMetrics, setSelectedMetrics] = useState<Metric[]>([
     { id: "clicks", label: "Clicks" },
     { id: "impressions", label: "Impressions" },
     { id: "ctr", label: "CTR" },
@@ -75,17 +82,15 @@ export default function ImageVisualThemeEnhanced() {
   const [lightboxImage, setLightboxImage] = useState({ src: "", alt: "" });
   const [addMetricOpen, setAddMetricOpen] = useState(false);
 
-  // All available metrics
-  const allMetrics = [
-    { id: "clicks", label: "Clicks" },
-    { id: "impressions", label: "Impressions" },
-    { id: "ctr", label: "CTR" },
-    { id: "cpc", label: "CPC" },
-    { id: "cpm", label: "CPM" },
-    { id: "spend", label: "Spend" },
-    { id: "conversions", label: "Conversions" },
-    { id: "conversionRate", label: "Conversion Rate" },
-  ];
+  // Fetch available metrics from API
+  const { data: allMetrics = [] } = useQuery<Metric[]>({
+    queryKey: ['/api/metrics/available'],
+    queryFn: async () => {
+      const response = await fetch('/api/metrics/available');
+      if (!response.ok) throw new Error('Failed to fetch available metrics');
+      return response.json();
+    }
+  });
 
   const { data: tableData = [], isLoading } = useQuery<CreativeData[]>({
     queryKey: ['/api/insights/image/visual-theme', selectedAdAccount?.id],
@@ -191,11 +196,13 @@ export default function ImageVisualThemeEnhanced() {
           return formatPercentage(value);
         } else if (metric.id === "cpc" || metric.id === "spend") {
           return formatCurrency(value);
-        } else if (metric.id === "cpm") {
+        } else if (metric.id === "cpm" || metric.id === "costPerConversion") {
           return formatCurrency(value);
         } else if (metric.id === "conversionRate") {
           return formatPercentage(value);
-        } else if (metric.id === "impressions" || metric.id === "clicks" || metric.id === "conversions") {
+        } else if (metric.id === "frequency" || metric.id === "roas") {
+          return value.toFixed(2);
+        } else if (metric.id === "impressions" || metric.id === "clicks" || metric.id === "conversions" || metric.id === "reach") {
           return formatNumber(value);
         }
         return value;
@@ -274,27 +281,42 @@ export default function ImageVisualThemeEnhanced() {
             <PopoverContent className="w-56 p-3">
               <div className="space-y-2">
                 <h4 className="font-medium text-sm mb-2">Select Metrics</h4>
-                {allMetrics
-                  .filter(metric => !selectedMetrics.some(selected => selected.id === metric.id))
-                  .map((metric) => (
-                    <div key={metric.id} className="flex items-center space-x-2">
-                      <Checkbox
-                        id={metric.id}
-                        onCheckedChange={(checked) => {
-                          if (checked) {
-                            setSelectedMetrics([...selectedMetrics, metric]);
-                            setAddMetricOpen(false);
-                          }
-                        }}
-                      />
-                      <Label
-                        htmlFor={metric.id}
-                        className="text-sm font-normal cursor-pointer flex-1"
-                      >
-                        {metric.label}
-                      </Label>
-                    </div>
-                  ))}
+                {/* Group metrics by category */}
+                {Object.entries(
+                  allMetrics
+                    .filter(metric => !selectedMetrics.some(selected => selected.id === metric.id))
+                    .reduce((acc, metric) => {
+                      const category = metric.category || 'other';
+                      if (!acc[category]) acc[category] = [];
+                      acc[category].push(metric);
+                      return acc;
+                    }, {} as Record<string, Metric[]>)
+                ).map(([category, metrics]) => (
+                  <div key={category}>
+                    <p className="text-xs font-medium text-muted-foreground uppercase mb-1">
+                      {category}
+                    </p>
+                    {metrics.map((metric) => (
+                      <div key={metric.id} className="flex items-center space-x-2 ml-2">
+                        <Checkbox
+                          id={metric.id}
+                          onCheckedChange={(checked) => {
+                            if (checked) {
+                              setSelectedMetrics([...selectedMetrics, metric]);
+                              setAddMetricOpen(false);
+                            }
+                          }}
+                        />
+                        <Label
+                          htmlFor={metric.id}
+                          className="text-sm font-normal cursor-pointer flex-1"
+                        >
+                          {metric.label}
+                        </Label>
+                      </div>
+                    ))}
+                  </div>
+                ))}
                 {allMetrics.filter(metric => !selectedMetrics.some(selected => selected.id === metric.id)).length === 0 && (
                   <p className="text-sm text-muted-foreground">All metrics are already selected</p>
                 )}
