@@ -66,9 +66,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                 }}
               >
                 <SelectTrigger className="w-[250px]">
-                  <SelectValue placeholder="Select an ad account">
-                    {selectedAdAccount ? selectedAdAccount.name : "Select an ad account"}
-                  </SelectValue>
+                  <SelectValue placeholder="Select an ad account" />
                 </SelectTrigger>
                 <SelectContent>
                   {adAccounts.map((account) => (

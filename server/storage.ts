@@ -305,8 +305,8 @@ export class DatabaseStorage implements IStorage {
       ));
   }
 
-  async getMetaAdAccountsByUser(userId: string): Promise<MetaAdAccount[]> {
-    return await db
+  async getMetaAdAccountsByUser(userId: string): Promise<any[]> {
+    const accounts = await db
       .select({
         id: metaAdAccounts.id,
         businessAccountId: metaAdAccounts.businessAccountId,
@@ -325,6 +325,13 @@ export class DatabaseStorage implements IStorage {
         eq(metaBusinessAccounts.userId, userId),
         eq(metaAdAccounts.isActive, true)
       ));
+    
+    // Map accountName to name for frontend compatibility
+    return accounts.map(account => ({
+      ...account,
+      name: account.accountName, // Add name field for frontend
+      businessAccountId: account.businessAccountId
+    }));
   }
 
   async updateMetaAdAccount(id: string, updates: Partial<InsertMetaAdAccount>): Promise<MetaAdAccount | undefined> {
