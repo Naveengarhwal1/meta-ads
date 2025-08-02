@@ -92,7 +92,7 @@ export default function ImageVisualThemeEnhanced() {
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
           {row.original.imageUrl && (
-            <div className="relative group w-10 h-10 flex-shrink-0">
+            <div className="relative group w-16 h-16 flex-shrink-0">
               <img 
                 src={row.original.imageUrl} 
                 alt={`Thumbnail for ${row.original.creativeName}`}
