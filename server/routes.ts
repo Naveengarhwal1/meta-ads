@@ -656,6 +656,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
           creativesWithInsights.push({
             id: creative.id,
             name: visualTheme,
+            creativeName: creative.name || creative.title || `Creative ${creative.id}`,
+            imageUrl: creative.imageUrl || creative.thumbnailUrl,
+            videoUrl: creative.videoUrl,
             description: themeDescription || creativeAnalysis.description || '',
             theme: visualTheme,
             impressions: totalMetrics.impressions,

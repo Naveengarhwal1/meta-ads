@@ -11,6 +11,9 @@ import { useAdAccount } from "@/contexts/AdAccountContext";
 interface CreativeData {
   id: string;
   name: string;
+  creativeName: string;
+  imageUrl?: string;
+  videoUrl?: string;
   description: string;
   theme: string;
   clicks: number;
@@ -43,6 +46,25 @@ export default function ImageVisualTheme() {
   });
 
   const columns: ColumnDef<CreativeData>[] = [
+    {
+      accessorKey: "creativeName",
+      header: "Ad Creative",
+      cell: ({ row }) => (
+        <div className="flex items-center gap-3">
+          {row.original.imageUrl && (
+            <img 
+              src={row.original.imageUrl} 
+              alt={row.original.creativeName}
+              className="w-16 h-16 object-cover rounded border"
+            />
+          )}
+          <div>
+            <div className="font-medium text-sm">{row.original.creativeName}</div>
+            <div className="text-xs text-muted-foreground">ID: {row.original.id}</div>
+          </div>
+        </div>
+      ),
+    },
     {
       accessorKey: "name",
       header: "Visual Theme & Mood",
