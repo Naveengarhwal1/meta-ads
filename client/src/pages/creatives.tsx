@@ -2,10 +2,14 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Loader2, Video, Image, Sparkles } from "lucide-react";
+import { useAdAccount } from "@/contexts/AdAccountContext";
+import { useToast } from "@/hooks/use-toast";
+import { queryClient } from "@/lib/queryClient";
 
 
 
@@ -42,13 +46,33 @@ type CreativeAnalysis = VideoAdAnalysis | StaticAdAnalysis;
 
 export default function CreativesPage() {
   const [selectedAnalysis, setSelectedAnalysis] = useState<any>(null);
+  const [isSyncing, setIsSyncing] = useState(false);
+  const { selectedAdAccount } = useAdAccount();
+  const { toast } = useToast();
+
+  // Debug logging
+  console.log('CreativesPage - selectedAdAccount:', selectedAdAccount);
 
   const { data: creatives = [], isLoading: creativesLoading } = useQuery<Creative[]>({
-    queryKey: ["/api/creatives"],
+    queryKey: ["/api/creatives", selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
+    queryFn: async () => {
+      const response = await fetch(`/api/creatives?adAccountId=${selectedAdAccount?.id}`);
+      if (!response.ok) throw new Error('Failed to fetch creatives');
+      const data = await response.json();
+      console.log('Creatives API response:', data);
+      return data;
+    }
   });
 
   const { data: aiInsights = [], isLoading: insightsLoading } = useQuery<any[]>({
-    queryKey: ["/api/ai-insights"],
+    queryKey: ["/api/ai-insights", selectedAdAccount?.id],
+    enabled: !!selectedAdAccount,
+    queryFn: async () => {
+      const response = await fetch(`/api/ai-insights?adAccountId=${selectedAdAccount?.id}`);
+      if (!response.ok) throw new Error('Failed to fetch insights');
+      return response.json();
+    }
   });
 
   // Find analysis for a specific creative
@@ -58,6 +82,56 @@ export default function CreativesPage() {
       insight.type === 'creative_analysis' && 
       insight.metadata?.creativeId === creativeId
     );
+  };
+
+  const handleSync = async () => {
+    if (!selectedAdAccount) {
+      toast({
+        title: "No ad account selected",
+        description: "Please select an ad account first",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      const response = await fetch('/api/sync', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        credentials: 'include',
+        body: JSON.stringify({
+          adAccountId: selectedAdAccount.id,
+          syncType: 'full'
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to start sync');
+      }
+
+      toast({
+        title: "Sync started",
+        description: "Your ad account data is being synced. This may take a few minutes.",
+      });
+
+      // Poll for updates after a delay
+      setTimeout(() => {
+        queryClient.invalidateQueries({ queryKey: ['/api/creatives', selectedAdAccount.id] });
+        queryClient.invalidateQueries({ queryKey: ['/api/ai-insights', selectedAdAccount.id] });
+      }, 5000);
+    } catch (error) {
+      console.error('Sync error:', error);
+      toast({
+        title: "Sync failed",
+        description: "Failed to sync ad account data. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSyncing(false);
+    }
   };
 
   const renderAnalysisResult = (analysis: CreativeAnalysis) => {
@@ -195,8 +269,18 @@ export default function CreativesPage() {
                 </Card>
               ))
             ) : (
-              <div className="col-span-full text-center py-8 text-muted-foreground">
-                No creatives found. Sync your ad account to load creatives.
+              <div className="col-span-full text-center py-8">
+                <p className="text-muted-foreground mb-4">No creatives found. Sync your ad account to load creatives.</p>
+                <Button onClick={handleSync} disabled={isSyncing}>
+                  {isSyncing ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Syncing...
+                    </>
+                  ) : (
+                    'Sync Ad Account'
+                  )}
+                </Button>
               </div>
             )}
           </div>
