@@ -92,11 +92,11 @@ export default function ImageVisualThemeEnhanced() {
       cell: ({ row }) => (
         <div className="flex items-center gap-3">
           {row.original.imageUrl && (
-            <div className="relative group">
+            <div className="relative group w-10 h-10 flex-shrink-0">
               <img 
                 src={row.original.imageUrl} 
                 alt={`Thumbnail for ${row.original.creativeName}`}
-                className="w-10 h-10 object-cover rounded border cursor-pointer transition-opacity group-hover:opacity-80"
+                className="w-full h-full object-cover rounded border cursor-pointer transition-opacity group-hover:opacity-80"
                 onClick={() => {
                   setLightboxImage({ 
                     src: row.original.imageUrl || "", 
