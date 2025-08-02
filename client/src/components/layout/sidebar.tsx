@@ -10,11 +10,14 @@ import {
   Target,
   MessageSquare,
   Palette,
-  Users
+  Users,
+  Home,
+  Sparkles
 } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 interface NavItem {
   label: string;
@@ -24,6 +27,32 @@ interface NavItem {
 }
 
 const navigation: NavItem[] = [
+  {
+    label: "Dashboard",
+    icon: Home,
+    href: "/"
+  },
+  {
+    label: "Creatives",
+    icon: Sparkles,
+    children: [
+      {
+        label: "All Creatives",
+        href: "/creatives",
+        icon: Sparkles
+      },
+      {
+        label: "Static Creatives",
+        href: "/creatives/static",
+        icon: Image
+      },
+      {
+        label: "Video Creatives",
+        href: "/creatives/video",
+        icon: Video
+      }
+    ]
+  },
   {
     label: "Reports",
     icon: BarChart3,
@@ -73,22 +102,13 @@ const navigation: NavItem[] = [
     label: "Video AI Insights",
     icon: Video,
     href: "/insights/video"
-  },
-  {
-    label: "Static Creatives",
-    icon: Image,
-    href: "/creatives/static"
-  },
-  {
-    label: "Video Creatives",
-    icon: Video,
-    href: "/creatives/video"
   }
 ];
 
 export function Sidebar() {
   const [location] = useLocation();
-  const [expandedItems, setExpandedItems] = useState<string[]>(["Reports", "Image AI Insights"]);
+  const [expandedItems, setExpandedItems] = useState<string[]>(["Creatives", "Reports", "Image AI Insights"]);
+  const { toast } = useToast();
 
   const toggleExpanded = (label: string) => {
     setExpandedItems(prev =>
@@ -169,7 +189,16 @@ export function Sidebar() {
 
       {/* Add Report Button */}
       <div className="p-4 border-t">
-        <Button className="w-full" variant="outline">
+        <Button 
+          className="w-full" 
+          variant="outline"
+          onClick={() => {
+            toast({
+              title: "Report Builder",
+              description: "Custom report creation is coming soon. Use the existing reports in the meantime.",
+            });
+          }}
+        >
           <Plus className="h-4 w-4 mr-2" />
           Add Report
         </Button>
